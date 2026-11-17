@@ -31,6 +31,10 @@ if [ -e "$WORKTREE" ]; then
 fi
 git -C "$FFMPEG_REPO" worktree add --detach "$WORKTREE" "$BASE_TAG"
 
+# Pin author and committer dates to the base commit so format-patch output is reproducible.
+BASE_DATE="$(git -C "$FFMPEG_REPO" log -1 --format=%aI "$BASE_TAG")"
+export GIT_AUTHOR_DATE="$BASE_DATE" GIT_COMMITTER_DATE="$BASE_DATE"
+
 # One commit per filter, in stack order, so format-patch yields 0001, 0002, ...
 filters=(project)
 for filter in "${filters[@]}"; do
@@ -84,8 +88,8 @@ done
 
 # Clean stale patches, regenerate the whole range.
 rm -f "$HERE"/0*.patch
-# No signature: the git version trailer would make the output depend on the local git.
-git -C "$WORKTREE" format-patch --zero-commit --no-signature --start-number=1 \
+# No signature, full index: version trailer and abbreviated hashes would depend on the local git and clone.
+git -C "$WORKTREE" format-patch --zero-commit --no-signature --full-index --start-number=1 \
   -o "$HERE" "$BASE_TAG..HEAD"
 
 # Normalize auto-generated filenames to the series.txt names.

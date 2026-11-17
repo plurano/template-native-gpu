@@ -104,6 +104,18 @@ jobs:
           meson compile -C build -j 8
           meson install -C build
           meson setup --werror build-gpu examples/full-gpu-matrix/core
+      - name: Patch stack matches generate.sh
+        env:
+          FFMPEG_REPO: ${{ github.workspace }}/build-ffmpeg/source
+          WORKTREE: ${{ github.workspace }}/build-ffmpeg/generate
+          BASE_TAG: 239f2c733de417201d7ad3b3b8b0d9b63285b2b1
+        run: |
+          bash ffmpeg-patches/generate.sh
+          if [ -n "$(git status --porcelain -- ffmpeg-patches/)" ]; then
+            git status --porcelain -- ffmpeg-patches/
+            git diff -- ffmpeg-patches/
+            exit 1
+          fi
       - name: Replay and build FFmpeg patches
         env:
           FFMPEG_REPO: ${{ github.workspace }}/build-ffmpeg/source

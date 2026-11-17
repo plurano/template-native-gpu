@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: PROJECT bot <bot@example.com>
-Date: Tue, 17 Nov 2026 22:08:41 +0100
+Date: Mon, 4 May 2026 00:07:35 +0200
 Subject: [PATCH] feat(project): add vf_project_vulkan (illustrative Vulkan
  compute filter)
 
@@ -24,7 +24,7 @@ ADR: docs/adr/0003-ffmpeg-patch-stack.md
  create mode 100644 libavfilter/vf_project_vulkan.c
 
 diff --git a/configure b/configure
-index 1759694..3791684 100755
+index 17596942749abe569c7d42f8abc1b48ce88cb148..3791684f157a48c6f1f76edb93783c25e54266d2 100755
 --- a/configure
 +++ b/configure
 @@ -4177,6 +4177,7 @@ overlay_qsv_filter_deps="libmfx"
@@ -44,7 +44,7 @@ index 1759694..3791684 100755
  enabled cuda_nvcc         && { check_nvcc cuda_nvcc || die "ERROR: failed checking for nvcc."; }
  enabled chromaprint       && { check_pkg_config chromaprint libchromaprint "chromaprint.h" chromaprint_get_version ||
 diff --git a/libavfilter/Makefile b/libavfilter/Makefile
-index a530cfa..29d7941 100644
+index a530cfae29be957d06d37374887198414f375555..29d7941faaaedc4a90787eee12a9e231c1d8f0d2 100644
 --- a/libavfilter/Makefile
 +++ b/libavfilter/Makefile
 @@ -433,6 +433,7 @@ OBJS-$(CONFIG_PAD_CUDA_FILTER)               += vf_pad_cuda.o vf_pad_cuda.ptx.o
@@ -56,7 +56,7 @@ index a530cfa..29d7941 100644
  OBJS-$(CONFIG_PERSPECTIVE_FILTER)            += vf_perspective.o
  OBJS-$(CONFIG_PHASE_FILTER)                  += vf_phase.o
 diff --git a/libavfilter/allfilters.c b/libavfilter/allfilters.c
-index e26859e..eafe261 100644
+index e26859e159145db21b5b1e15423caca087d6f9fa..eafe2612bee7dbc09445286701e95e39b1e7b59b 100644
 --- a/libavfilter/allfilters.c
 +++ b/libavfilter/allfilters.c
 @@ -405,6 +405,7 @@ extern const FFFilter ff_vf_pad_cuda;
@@ -69,7 +69,7 @@ index e26859e..eafe261 100644
  extern const FFFilter ff_vf_phase;
 diff --git a/libavfilter/vf_project_vulkan.c b/libavfilter/vf_project_vulkan.c
 new file mode 100644
-index 0000000..b6eab2c
+index 0000000000000000000000000000000000000000..b6eab2cf328b4bc198b98b23d0132cef93410159
 --- /dev/null
 +++ b/libavfilter/vf_project_vulkan.c
 @@ -0,0 +1,268 @@
