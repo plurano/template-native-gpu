@@ -56,6 +56,7 @@ jobs:
             helm chart (schema + gpu vendor keys)
             build + test (ubuntu-26.04)
             build + test (macos-26)
+            FFmpeg patches and clang-tidy coverage
             ASan + UBSan
             ThreadSanitizer
             libFuzzer smoke

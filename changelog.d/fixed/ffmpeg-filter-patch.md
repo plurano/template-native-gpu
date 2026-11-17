@@ -1,0 +1,1 @@
+- `ffmpeg-patches/0001-add-vf_project_vulkan.patch` is now the generated `git format-patch` output instead of a placeholder. Its `libproject` pkg-config check sits in the library-check section of FFmpeg's `configure`, so an enabled `project_vulkan` filter now links `libproject`, and `init_filter` frees the compiled shader on every exit.

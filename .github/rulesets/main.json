@@ -54,6 +54,9 @@
             "context": "build + test (macos-26)"
           },
           {
+            "context": "FFmpeg patches and clang-tidy coverage"
+          },
+          {
             "context": "format + lint"
           },
           {

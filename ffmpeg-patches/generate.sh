@@ -26,7 +26,9 @@ BASE_TAG="${BASE_TAG:-n8.1.1}"
 WORKTREE="${WORKTREE:-/tmp/project-ffmpeg-gen}"
 FILES_DIR="$HERE/files"
 
-git -C "$FFMPEG_REPO" worktree remove --force "$WORKTREE" 2>/dev/null || true
+if [ -e "$WORKTREE" ]; then
+  git -C "$FFMPEG_REPO" worktree remove --force "$WORKTREE"
+fi
 git -C "$FFMPEG_REPO" worktree add --detach "$WORKTREE" "$BASE_TAG"
 
 # One commit per filter, in stack order, so format-patch yields 0001, 0002, ...
@@ -54,7 +56,7 @@ def ins_after(path, anchor, line):
 # appear in _deps (an unknown dep silently disables the filter). The extra lib
 # is gated by `enabled <filter> && require_pkg_config libproject ...`, which
 # adds its cflags/libs and hard-errors if it is missing.
-REQ = ('enabled %s_filter && require_pkg_config libproject '
+REQ = ('enabled project_vulkan_filter && require_pkg_config project_vulkan_filter '
        '"libproject >= 0.1.0" project/interop.h proj_blob_pack\n')
 
 if which == 'project':
@@ -67,9 +69,9 @@ if which == 'project':
     ins_after("configure",
               'overlay_vulkan_filter_deps="vulkan spirv_library"\n',
               'project_vulkan_filter_deps="vulkan spirv_library"\n')
-    ins_after("configure",
-              'project_vulkan_filter_deps="vulkan spirv_library"\n',
-              REQ % "project_vulkan")
+    ins_before("configure",
+               'enabled cairo             && require_pkg_config cairo cairo "cairo.h" cairo_create\n',
+               REQ)
 else:
     sys.exit("unknown filter: " + which)
 print(f"registration applied: {which}")
@@ -82,11 +84,17 @@ done
 
 # Clean stale patches, regenerate the whole range.
 rm -f "$HERE"/0*.patch
-git -C "$WORKTREE" format-patch --zero-commit --start-number=1 \
+# No signature: the git version trailer would make the output depend on the local git.
+git -C "$WORKTREE" format-patch --zero-commit --no-signature --start-number=1 \
   -o "$HERE" "$BASE_TAG..HEAD"
 
 # Normalize auto-generated filenames to the series.txt names.
-mv "$HERE"/0001-*.patch "$HERE/0001-add-vf_project_vulkan.patch" 2>/dev/null || true
+patch_name="$HERE/0001-add-vf_project_vulkan.patch"
+for generated in "$HERE"/0001-*.patch; do
+  if [ "$generated" != "$patch_name" ]; then
+    mv "$generated" "$patch_name"
+  fi
+done
 
 git -C "$FFMPEG_REPO" worktree remove --force "$WORKTREE"
 echo "patch(es) regenerated in $HERE:"

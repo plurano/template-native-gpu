@@ -1,0 +1,1 @@
+- CI applies the FFmpeg patch stack to FFmpeg n8.1.1, builds it, and runs clang-tidy on `ffmpeg-patches/files/vf_project_vulkan.c` through the `ffmpeg-vulkan` lane, so the filter no longer needs a clang-tidy coverage exception. `scripts/ci/clang-tidy/ffmpeg-db.py` refuses a build whose patched filter differs from the canonical source.

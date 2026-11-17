@@ -64,17 +64,8 @@ jobs:
           meson compile -C build-gpu
       - name: Test (full-gpu-matrix example)
         run: meson test -C build-gpu --print-errorlogs
-      - name: Set up Go for praetorctl (Linux)
+      - name: clang-tidy (Linux)
         if: runner.os == 'Linux'
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version: "1.27.3"
-          cache: false
-      - name: clang-tidy and translation-unit coverage (Linux)
-        if: runner.os == 'Linux'
-        env:
-          # Praetor engine commit whose clang-tidy coverage gate this job runs.
-          PRAETOR_REF: 36b925ee8ede83709dd24d6093e60d3fe9642ed3
         run: |
           python3 -m venv "$RUNNER_TEMP/clang-tidy"
           "$RUNNER_TEMP/clang-tidy/bin/python" -m pip install \
@@ -82,6 +73,62 @@ jobs:
           export PATH="$RUNNER_TEMP/clang-tidy/bin:$PATH"
           clang-tidy --version
           python3 scripts/ci/clang-tidy/run.py build build-gpu
+
+  ffmpeg-patches:
+    name: FFmpeg patches and clang-tidy coverage
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: FFmpeg/FFmpeg
+          ref: 239f2c733de417201d7ad3b3b8b0d9b63285b2b1 # n8.1.1
+          path: build-ffmpeg/source
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.3"
+          cache: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y meson ninja-build pkg-config glslang-tools libvulkan-dev libshaderc-dev nasm clang-tools-21
+      - name: Build and install libproject
+        run: |
+          meson setup --werror build --prefix "$GITHUB_WORKSPACE/build-ffmpeg/prefix" --libdir lib
+          meson compile -C build -j 8
+          meson install -C build
+          meson setup --werror build-gpu examples/full-gpu-matrix/core
+      - name: Replay and build FFmpeg patches
+        env:
+          FFMPEG_REPO: ${{ github.workspace }}/build-ffmpeg/source
+          WORKTREE: ${{ github.workspace }}/build-ffmpeg/tree
+          COMPILE_DB: ${{ github.workspace }}/build-ffmpeg/compile_commands.json
+          PKG_CONFIG_PATH: ${{ github.workspace }}/build-ffmpeg/prefix/lib/pkgconfig
+          LD_LIBRARY_PATH: ${{ github.workspace }}/build-ffmpeg/prefix/lib
+          INTERCEPT_BUILD: intercept-build-21
+          BASE_TAG: 239f2c733de417201d7ad3b3b8b0d9b63285b2b1
+          KEEP_WORKTREE: "1"
+          DISABLE_AUTODETECT: "1"
+          JOBS: "8"
+        run: |
+          git -C "$FFMPEG_REPO" config user.name "PROJECT CI"
+          git -C "$FFMPEG_REPO" config user.email "ci@example.com"
+          bash ffmpeg-patches/test/build-and-run.sh
+      - name: clang-tidy and translation-unit coverage
+        env:
+          PRAETOR_REF: 36b925ee8ede83709dd24d6093e60d3fe9642ed3
+        run: |
+          python3 scripts/ci/clang-tidy/ffmpeg-db.py build-ffmpeg/compile_commands.json
+          python3 -m venv "$RUNNER_TEMP/clang-tidy"
+          "$RUNNER_TEMP/clang-tidy/bin/python" -m pip install --require-hashes -r scripts/ci/clang-tidy/requirements.txt
+          export PATH="$RUNNER_TEMP/clang-tidy/bin:$PATH"
+          python3 scripts/ci/clang-tidy/run.py build-ffmpeg
           GOBIN="$RUNNER_TEMP/bin" go install "github.com/cordanaLLM/praetor/cmd/standardsctl@$PRAETOR_REF"
           "$RUNNER_TEMP/bin/standardsctl" ci tidy-coverage --dir=.
 

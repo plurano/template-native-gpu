@@ -34,10 +34,10 @@
 #include "libavutil/mem.h"
 #include "libavutil/opt.h"
 #include "libavutil/vulkan_spirv.h"
-#include "vulkan_filter.h"
+#include "libavfilter/vulkan_filter.h"
 
-#include "filters.h"
-#include "video.h"
+#include "libavfilter/filters.h"
+#include "libavfilter/video.h"
 
 #include <string.h>
 
@@ -74,22 +74,16 @@ static const char project_comp[] = {
     C(0, }                                                                   )
 };
 
-static av_cold int init_filter(AVFilterContext *ctx)
+/* Write the GLSL source; FFmpeg's GLSL macros append to the shader named shd. */
+static int write_shader(ProjectVulkanContext *s)
 {
-    ProjectVulkanContext *s = ctx->priv;
-    FFVulkanContext *vkctx = &s->vkctx;
-    FFVkSPIRVCompiler *spv;
     FFVulkanShader *shd = &s->shd;
     int err;
 
-    spv = ff_vk_spirv_init();
-    if (!spv)
-        return AVERROR_EXTERNAL;
-
-    s->qf = ff_vk_qf_find(vkctx, VK_QUEUE_COMPUTE_BIT, 0);
-    RET(ff_vk_exec_pool_init(vkctx, s->qf, &s->e, 1, 0, 0, 0, NULL));
-    RET(ff_vk_shader_init(vkctx, shd, "project", VK_SHADER_STAGE_COMPUTE_BIT,
-                          NULL, 0, 16, 16, 1, 0));
+    err = ff_vk_shader_init(&s->vkctx, shd, "project", VK_SHADER_STAGE_COMPUTE_BIT,
+                            NULL, 0, 16, 16, 1, 0);
+    if (err < 0)
+        return err;
 
     GLSLC(0, layout(push_constant, std430) uniform pushConstants {           );
     GLSLC(1,     int   width;                                                );
@@ -100,15 +94,44 @@ static av_cold int init_filter(AVFilterContext *ctx)
     ff_vk_shader_add_push_const(shd, 0, sizeof(s->opts), VK_SHADER_STAGE_COMPUTE_BIT);
 
     GLSLD(project_comp);
-    RET(spv->compile_shader(vkctx, spv, shd, &spv_data, &spv_len, "main", &spv_opaque));
-    RET(ff_vk_shader_link(vkctx, shd, spv_data, spv_len, "main"));
-    RET(ff_vk_shader_register_exec(vkctx, &s->e, shd));
+    return 0;
+}
 
-    s->initialized = 1;
-    err = 0;
-fail:
-    if (spv)
-        spv->uninit(&spv);
+/* Error checks chain on err instead of FFmpeg's RET macro, which jumps with goto. */
+static av_cold int init_filter(AVFilterContext *ctx)
+{
+    ProjectVulkanContext *s = ctx->priv;
+    FFVulkanContext *vkctx = &s->vkctx;
+    FFVkSPIRVCompiler *spv;
+    uint8_t *spv_data = NULL;
+    size_t spv_len = 0;
+    void *spv_opaque = NULL;
+    int err;
+
+    spv = ff_vk_spirv_init();
+    if (!spv) {
+        // NOLINTNEXTLINE(bugprone-signed-bitwise): FFmpeg defines this error with signed shifts.
+        return AVERROR_EXTERNAL;
+    }
+
+    s->qf = ff_vk_qf_find(vkctx, VK_QUEUE_COMPUTE_BIT, 0);
+    err = ff_vk_exec_pool_init(vkctx, s->qf, &s->e, 1, 0, 0, 0, NULL);
+    if (err >= 0)
+        err = write_shader(s);
+    if (err >= 0) {
+        err = spv->compile_shader(vkctx, spv, &s->shd, &spv_data, &spv_len, "main",
+                                  &spv_opaque);
+    }
+    if (err >= 0)
+        err = ff_vk_shader_link(vkctx, &s->shd, spv_data, spv_len, "main");
+    if (err >= 0)
+        err = ff_vk_shader_register_exec(vkctx, &s->e, &s->shd);
+    if (err >= 0)
+        s->initialized = 1;
+
+    if (spv_opaque)
+        spv->free_shader(spv, &spv_opaque);
+    spv->uninit(&spv);
     return err;
 }
 
@@ -148,41 +171,49 @@ static int attach_interop(AVFrame *out)
     return 0;
 }
 
-static int filter_frame(AVFilterLink *link, AVFrame *in)
+/* Run the compute pass into out; the caller frees both frames. */
+static int process_frame(ProjectVulkanContext *s, AVFrame *out, AVFrame *in)
 {
-    AVFilterContext *ctx = link->dst;
-    ProjectVulkanContext *s = ctx->priv;
-    AVFilterLink *outlink = ctx->outputs[0];
-    AVFrame *out = NULL;
     int err;
-
-    if (!s->initialized)
-        RET(init_filter(ctx));
-
-    out = ff_get_video_buffer(outlink, outlink->w, outlink->h);
-    if (!out) {
-        err = AVERROR(ENOMEM);
-        goto fail;
-    }
 
     s->opts.width = in->width;
     s->opts.height = in->height;
     s->opts.scale = s->scale;
     s->opts.bias = s->bias;
 
-    RET(ff_vk_filter_process_simple(&s->vkctx, &s->e, &s->shd, out, in,
-                                    VK_NULL_HANDLE, &s->opts, sizeof(s->opts)));
-    RET(av_frame_copy_props(out, in));
-
-    if (s->meta)
-        RET(attach_interop(out));
-
-    av_frame_free(&in);
-    return ff_filter_frame(outlink, out);
-fail:
-    av_frame_free(&in);
-    av_frame_free(&out);
+    err = ff_vk_filter_process_simple(&s->vkctx, &s->e, &s->shd, out, in,
+                                      VK_NULL_HANDLE, &s->opts, sizeof(s->opts));
+    if (err >= 0)
+        err = av_frame_copy_props(out, in);
+    if (err >= 0 && s->meta)
+        err = attach_interop(out);
     return err;
+}
+
+static int filter_frame(AVFilterLink *link, AVFrame *in)
+{
+    AVFilterContext *ctx = link->dst;
+    ProjectVulkanContext *s = ctx->priv;
+    AVFilterLink *outlink = ctx->outputs[0];
+    AVFrame *out = NULL;
+    int err = 0;
+
+    if (!s->initialized)
+        err = init_filter(ctx);
+    if (err >= 0) {
+        out = ff_get_video_buffer(outlink, outlink->w, outlink->h);
+        if (!out)
+            err = AVERROR(ENOMEM);
+    }
+    if (err >= 0)
+        err = process_frame(s, out, in);
+
+    av_frame_free(&in);
+    if (err < 0) {
+        av_frame_free(&out);
+        return err;
+    }
+    return ff_filter_frame(outlink, out);
 }
 
 static void uninit(AVFilterContext *ctx)
@@ -197,12 +228,17 @@ static void uninit(AVFilterContext *ctx)
 #define OFFSET(x) offsetof(ProjectVulkanContext, x)
 #define FLAGS (AV_OPT_FLAG_FILTERING_PARAM | AV_OPT_FLAG_VIDEO_PARAM)
 static const AVOption project_vulkan_options[] = {
+    // NOLINTNEXTLINE(bugprone-signed-bitwise): FFmpeg option flags use signed shifts.
     { "scale", "per-pixel multiply",       OFFSET(scale), AV_OPT_TYPE_FLOAT, {.dbl = 1.0}, 0.0, 4.0, FLAGS },
+    // NOLINTNEXTLINE(bugprone-signed-bitwise): FFmpeg option flags use signed shifts.
     { "bias",  "per-pixel add (0..1)",     OFFSET(bias),  AV_OPT_TYPE_FLOAT, {.dbl = 0.0}, 0.0, 1.0, FLAGS },
+    // NOLINTNEXTLINE(bugprone-signed-bitwise): FFmpeg option flags use signed shifts.
     { "meta",  "attach libproject blob",   OFFSET(meta),  AV_OPT_TYPE_BOOL,  {.i64 = 0},   0,   1,   FLAGS },
+    // NOLINTNEXTLINE(bugprone-invalid-enum-default-initialization): FFmpeg requires a zeroed option sentinel.
     { NULL }
 };
 
+// NOLINTNEXTLINE(bugprone-signed-bitwise): FFmpeg class version macro uses signed shifts.
 AVFILTER_DEFINE_CLASS(project_vulkan);
 
 static const AVFilterPad project_vulkan_inputs[] = {
@@ -214,10 +250,12 @@ static const AVFilterPad project_vulkan_outputs[] = {
     { .name = "default", .type = AVMEDIA_TYPE_VIDEO, .config_props = &ff_vk_filter_config_output },
 };
 
+// NOLINTNEXTLINE(misc-use-internal-linkage): FFmpeg registers this symbol from another translation unit.
 const FFFilter ff_vf_project_vulkan = {
     .p.name        = "project_vulkan",
     .p.description  = NULL_IF_CONFIG_SMALL("PROJECT illustrative Vulkan compute pass."),
     .p.priv_class  = &project_vulkan_class,
+    // NOLINTNEXTLINE(bugprone-signed-bitwise): FFmpeg filter flags use signed shifts.
     .p.flags       = AVFILTER_FLAG_HWDEVICE,
     .priv_size     = sizeof(ProjectVulkanContext),
     .init          = &ff_vk_filter_init,
@@ -225,5 +263,6 @@ const FFFilter ff_vf_project_vulkan = {
     FILTER_INPUTS(project_vulkan_inputs),
     FILTER_OUTPUTS(project_vulkan_outputs),
     FILTER_SINGLE_PIXFMT(AV_PIX_FMT_VULKAN),
+    // NOLINTNEXTLINE(bugprone-signed-bitwise): FFmpeg filter flags use signed shifts.
     .flags_internal = FF_FILTER_FLAG_HWFRAME_AWARE,
 };

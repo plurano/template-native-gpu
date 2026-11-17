@@ -38,6 +38,8 @@ clang_tidy:
       compile_database: build/compile_commands.json
     - name: gpu-example-cpu
       compile_database: build-gpu/compile_commands.json
+    - name: ffmpeg-vulkan
+      compile_database: build-ffmpeg/compile_commands.json
 exceptions:
   - rule: HISS-11
     path: .github/workflows/docker-publish.yml
@@ -64,12 +66,6 @@ exceptions:
     category: C
     entered: "2026-11-14"
     reason: "category C: missing SYCL toolchain lane (enable_sycl)"
-    expires: "2026-11-24"
-  - rule: clang-tidy-coverage
-    path: ffmpeg-patches/files/vf_project_vulkan.c
-    category: C
-    entered: "2026-11-14"
-    reason: "category C: missing FFmpeg Vulkan filter build lane"
     expires: "2026-11-24"
 overrides:
   branch_protection:

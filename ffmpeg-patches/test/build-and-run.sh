@@ -13,6 +13,10 @@
 #   BASE_TAG     base tag to apply onto             (default n8.1.1)
 #   WORKTREE     scratch worktree path              (default /tmp/project-ffmpeg-test)
 #   JOBS         make -j value                      (default nproc)
+#   COMPILE_DB   capture the filter compile database (default unset)
+#   KEEP_WORKTREE keep the patched tree for tooling  (default unset)
+#   INTERCEPT_BUILD capture tool                     (default intercept-build)
+#   DISABLE_AUTODETECT disable optional auto-detected libraries (default unset)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -31,7 +35,9 @@ pkg-config --exists libproject || {
 pkg-config --modversion libproject
 
 echo "== applying patch stack onto $BASE_TAG =="
-git -C "$FFMPEG_REPO" worktree remove --force "$WORKTREE" 2>/dev/null || true
+if [ -e "$WORKTREE" ]; then
+  git -C "$FFMPEG_REPO" worktree remove --force "$WORKTREE"
+fi
 git -C "$FFMPEG_REPO" worktree add --detach "$WORKTREE" "$BASE_TAG"
 while read -r p; do
   case "$p" in '' | \#*) continue ;; esac
@@ -40,9 +46,14 @@ while read -r p; do
 done <"$PATCHDIR/series.txt"
 
 echo "== configure =="
+configure_args=()
+if [[ -n "${DISABLE_AUTODETECT:-}" ]]; then
+  configure_args+=(--disable-autodetect)
+fi
 (cd "$WORKTREE" && ./configure \
   --enable-vulkan --enable-libshaderc \
   --disable-doc --disable-programs --enable-ffmpeg \
+  "${configure_args[@]}" \
   >/tmp/project-ff-configure.log 2>&1) || {
   echo "configure failed; tail:"
   tail -30 /tmp/project-ff-configure.log
@@ -50,7 +61,11 @@ echo "== configure =="
 }
 
 echo "== single-TU compile (filter only) =="
-make -C "$WORKTREE" -j"$JOBS" libavfilter/vf_project_vulkan.o
+if [[ -n "${COMPILE_DB:-}" ]]; then
+  "${INTERCEPT_BUILD:-intercept-build}" --cdb "$COMPILE_DB" make -C "$WORKTREE" -j"$JOBS" libavfilter/vf_project_vulkan.o
+else
+  make -C "$WORKTREE" -j"$JOBS" libavfilter/vf_project_vulkan.o
+fi
 
 echo "== full build =="
 make -C "$WORKTREE" -j"$JOBS"
@@ -59,5 +74,7 @@ echo "== smoke test: filter is registered =="
 "$WORKTREE/ffmpeg" -hide_banner -filters 2>/dev/null | grep project_vulkan
 "$WORKTREE/ffmpeg" -hide_banner -h filter=project_vulkan 2>/dev/null | head -40
 
-git -C "$FFMPEG_REPO" worktree remove --force "$WORKTREE"
+if [[ -z "${KEEP_WORKTREE:-}" ]]; then
+  git -C "$FFMPEG_REPO" worktree remove --force "$WORKTREE"
+fi
 echo "OK"
