@@ -39,6 +39,20 @@ project(
 cc = meson.get_compiler('c')
 fs = import('fs')
 
+# Lint-only configure builds the SYCL archive and skips the rest of the project.
+if get_option('tidy_sycl')
+  assert(meson.get_compiler('cpp').get_id() == 'clang', 'SYCL lint requires clang++')
+  sycl_headers = get_option('tidy_sycl_include')
+  assert(sycl_headers != '', 'SYCL lint requires tidy_sycl_include')
+  static_library(
+    'project_gpu_sycl_lint',
+    'src/sycl/common.cpp',
+    cpp_args: ['-DHAVE_SYCL', '-isystem', sycl_headers, '-isystem', sycl_headers / 'sycl'],
+    install: false,
+  )
+  subdir_done()
+endif
+
 is_cuda_enabled  = get_option('enable_cuda')
 is_sycl_enabled  = get_option('enable_sycl')
 is_hip_enabled   = get_option('enable_hip')
@@ -66,6 +80,8 @@ backend_sources = []          # plain host .c TUs (dispatch + stubs)
 backend_objects = []          # custom_target .o sets (e.g. SYCL icpx output)
 backend_deps    = []          # declare_dependency() handles (link args, libs)
 embedded_device_code = []     # bin2c / xxd / metallib generated sources
+lint_host_sources = []        # toolchain-free host TUs of disabled backends
+lint_host_args = []           # HAVE_* defines those TUs are guarded by
 
 # -----------------------------------------------------------------------------
 # CUDA — nvcc compiles each .cu to a .fatbin, bin2c embeds it as a C array.
@@ -127,6 +143,8 @@ if is_cuda_enabled
   endif
 else
   backend_sources += files('src/cuda/stubs.c')
+  lint_host_sources += files('src/cuda/common.c', 'src/cuda/dispatch_strategy.c')
+  lint_host_args += '-DHAVE_CUDA'
 endif
 
 # -----------------------------------------------------------------------------
@@ -198,6 +216,8 @@ if is_hip_enabled
   endif
 else
   backend_sources += files('src/hip/stubs.c')
+  lint_host_sources += files('src/hip/common.c', 'src/hip/dispatch_strategy.c')
+  lint_host_args += '-DHAVE_HIP'
 endif
 
 # -----------------------------------------------------------------------------
@@ -232,6 +252,7 @@ if is_metal_enabled
   )
 else
   backend_sources += files('src/metal/stubs.c')
+  lint_host_sources += files('src/metal/dispatch_strategy.c')
 endif
 
 # -----------------------------------------------------------------------------
@@ -311,6 +332,7 @@ if is_sycl_enabled
   )
 else
   backend_sources += files('src/sycl/stubs.c')
+  lint_host_sources += files('src/sycl/dispatch_strategy.cpp')
 endif
 
 # -----------------------------------------------------------------------------
@@ -348,6 +370,18 @@ libproject_gpu = library(
   soversion: '0',
   install: true,
 )
+
+# Compile-only archive: keeps --werror and clang-tidy on disabled backends' host TUs.
+if lint_host_sources.length() > 0
+  static_library(
+    'project_gpu_host_lint',
+    lint_host_sources,
+    include_directories: core_inc,
+    c_args: core_cflags + lint_host_args,
+    cpp_args: core_cflags + lint_host_args,
+    install: false,
+  )
+endif
 
 libproject_gpu_dep = declare_dependency(
   link_with: libproject_gpu,

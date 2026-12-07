@@ -12,11 +12,14 @@
 
 **Please do not open a public issue for security problems.**
 
-Use GitHub's private vulnerability-reporting flow:
-`https://github.com/your-org/myproject/security/advisories/new`
+Use GitHub private vulnerability reporting: open this repository's
+**Security and quality** tab and choose **Report a vulnerability** (the form
+lives at `<repository URL>/security/advisories/new`; GitHub documents it in
+[Privately reporting a security vulnerability][pvr-guide]). The report stays
+private: only you, the repository admins and security managers, and the
+collaborators they add to the advisory can see it.
 
-Alternative channel: email `security@example.com` — PGP-encrypt anything
-sensitive; request the public key via the same address.
+[pvr-guide]: https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately
 
 Please include:
 
