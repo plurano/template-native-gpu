@@ -14,9 +14,12 @@
 
 Use GitHub private vulnerability reporting: open this repository's
 **Security and quality** tab and choose **Report a vulnerability** (the form
-lives at `<repository URL>/security/advisories/new`). The report stays
+lives at `<repository URL>/security/advisories/new`; GitHub documents it in
+[Privately reporting a security vulnerability][pvr-guide]). The report stays
 private: only you, the repository admins and security managers, and the
 collaborators they add to the advisory can see it.
+
+[pvr-guide]: https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately
 
 Please include:
 
