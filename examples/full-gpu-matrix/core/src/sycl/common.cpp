@@ -18,7 +18,11 @@
 
 #include <cerrno>
 
+/* WHY: DPC++ 6.2 parallel_for(range) calls its own deprecated overload; our calls still warn. */
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 #include <sycl/sycl.hpp>
+#pragma clang diagnostic pop
 
 struct ProjSyclState {
     sycl::queue q;
