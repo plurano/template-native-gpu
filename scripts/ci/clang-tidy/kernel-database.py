@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 The PROJECT Authors
 # SPDX-License-Identifier: EUPL-1.2
-"""Emit a Clang host-parse database for a CUDA or HIP kernel."""
+"""Emit a Clang host-parse JSON compilation database for a CUDA or HIP kernel."""
 
 # WHY: Meson uses nvcc for CUDA and has no HIP language; clang-tidy needs host-parse commands.
-# https://clang.llvm.org/docs/JSONCompilationDatabase.html
 
 import argparse
 import json

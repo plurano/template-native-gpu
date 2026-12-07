@@ -75,18 +75,22 @@ jobs:
         timeout-minutes: 15
         run: |
           sudo apt-get update
+          # libclang-dpcpp-6-dev ships ur_api.h, which sycl/sycl.hpp includes.
           sudo apt-get install -y --no-install-recommends clang \
-            nvidia-cuda-toolkit libamdhip64-dev sycl-dpcpp-6-dev
+            nvidia-cuda-toolkit libamdhip64-dev sycl-dpcpp-6-dev libclang-dpcpp-6-dev
           clang++ --version
           nvcc --version
       - name: Configure archive GPU lint lanes (Linux)
         if: runner.os == 'Linux'
         timeout-minutes: 5
         run: |
+          test -f /usr/lib/cuda/include/cuda_runtime.h
           python3 scripts/ci/clang-tidy/kernel-database.py cuda build-cuda-archive --toolkit /usr/lib/cuda
+          test -f /usr/include/hip/hip_runtime.h
           python3 scripts/ci/clang-tidy/kernel-database.py hip build-hip-archive --toolkit /usr
           sycl_headers="$(dpkg-query -L sycl-dpcpp-6-dev | sed -n 's@/sycl/sycl.hpp$@@p')"
           test -f "$sycl_headers/sycl/sycl.hpp"
+          test -f "$sycl_headers/ur_api.h"
           CXX=clang++ meson setup --werror build-sycl-archive examples/full-gpu-matrix/core \
             -Dtidy_sycl=true "-Dtidy_sycl_include=$sycl_headers"
           meson compile -C build-sycl-archive -j 2
