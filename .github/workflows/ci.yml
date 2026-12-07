@@ -1,7 +1,6 @@
 # Primary CI: build + test the minimal seed and the full-gpu-matrix example
-# across a small OS matrix, plus format/lint gates. No GPU SDK is installed, so
-# every backend resolves to its -ENOSYS stub — the build and the
-# backend-agnostic tests still run green.
+# across a small OS matrix, plus format/lint gates. Production builds use the
+# -ENOSYS stubs; Linux lint lanes separately parse the vendor-toolchain units.
 
 name: ci
 on:
@@ -37,7 +36,8 @@ jobs:
   build-test:
     name: build + test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # Archive steps cap at 15 + 5 + 10 minutes; the other steps take about 1 minute.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -64,12 +64,46 @@ jobs:
           meson compile -C build-gpu
       - name: Test (full-gpu-matrix example)
         run: meson test -C build-gpu --print-errorlogs
+      # WHY: unsigned long is 64-bit on these runners; a 32-bit build sees a narrowed SYCL area wrap.
+      - name: SYCL selector test, 32-bit build (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: |
+          sudo apt-get install -y --no-install-recommends g++-multilib
+          meson setup --werror build-m32 examples/full-gpu-matrix/core \
+            -Dc_args=-m32 -Dcpp_args=-m32 -Dc_link_args=-m32 -Dcpp_link_args=-m32
+          meson test -C build-m32 --print-errorlogs sycl-dispatch-strategy
       - name: Set up Go for praetorctl (Linux)
         if: runner.os == 'Linux'
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version: "1.27.3"
           cache: false
+      - name: Install archive GPU toolchains (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 15
+        run: |
+          sudo apt-get update
+          # sycl/sycl.hpp includes ur_api.h (libclang-dpcpp-6-dev) and CL/cl.h (opencl-c-headers).
+          sudo apt-get install -y --no-install-recommends clang \
+            nvidia-cuda-toolkit libamdhip64-dev sycl-dpcpp-6-dev libclang-dpcpp-6-dev \
+            opencl-c-headers
+          clang++ --version
+          nvcc --version
+      - name: Configure archive GPU lint lanes (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: |
+          test -f /usr/lib/cuda/include/cuda.h
+          python3 scripts/ci/clang-tidy/kernel-database.py cuda build-cuda-archive --toolkit /usr/lib/cuda
+          test -f /usr/include/hip/hip_runtime.h
+          python3 scripts/ci/clang-tidy/kernel-database.py hip build-hip-archive --toolkit /usr
+          sycl_headers="$(dpkg-query -L sycl-dpcpp-6-dev | sed -n 's@/sycl/sycl.hpp$@@p')"
+          test -f "$sycl_headers/sycl/sycl.hpp"
+          test -f "$sycl_headers/ur_api.h"
+          CXX=clang++ meson setup --werror build-sycl-archive examples/full-gpu-matrix/core \
+            -Dtidy_sycl=true "-Dtidy_sycl_include=$sycl_headers"
+          meson compile -C build-sycl-archive -j 2
       - name: clang-tidy and translation-unit coverage (Linux)
         if: runner.os == 'Linux'
         env:
@@ -84,6 +118,12 @@ jobs:
           python3 scripts/ci/clang-tidy/run.py build build-gpu
           GOBIN="$RUNNER_TEMP/bin" go install "github.com/cordanaLLM/praetor/cmd/standardsctl@$PRAETOR_REF"
           "$RUNNER_TEMP/bin/standardsctl" ci tidy-coverage --dir=.
+      - name: clang-tidy archive GPU lanes (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        run: |
+          export PATH="$RUNNER_TEMP/clang-tidy/bin:$PATH"
+          python3 scripts/ci/clang-tidy/run.py build-cuda-archive build-hip-archive build-sycl-archive
 
   format-lint:
     name: format + lint
