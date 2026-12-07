@@ -57,6 +57,14 @@ meson setup build -Denable_sycl=true -Dsycl_compiler=acpp -Dsycl_acpp_targets=ge
 # Metal auto-enables on a darwin host.
 ```
 
+A disabled backend still compiles its toolchain-free host sources into
+`project_gpu_host_lint`, an archive nothing links, so `--werror` and
+clang-tidy read them on every runner. The vendor-toolchain units have
+lint-only builds in CI: `scripts/ci/clang-tidy/kernel-database.py` writes
+compile databases for the CUDA and HIP kernels, and
+`-Dtidy_sycl=true -Dtidy_sycl_include=<dir>` builds `src/sycl/common.cpp`
+alone with `clang++` and the SYCL headers.
+
 ## How to fold this into your repo
 
 Two options:
