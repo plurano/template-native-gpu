@@ -70,7 +70,9 @@ repos:
         # changelog.d/ + docs/adr/_index_fragments are mechanical fragments,
         # not standalone documents — they always trip MD041/MD013. Their
         # rendered output (CHANGELOG.md / the ADR index) is linted instead.
-        exclude: '^subprojects/|^changelog.d/|^docs/adr/_index_fragments/'
+        # CLAUDE.md + .gemini/GEMINI.md are praetor-compiled AGENTS.md import pointers
+        # (compile-context --verify locks them) whose header disables MD013 only, so MD041 trips.
+        exclude: '^subprojects/|^changelog.d/|^docs/adr/_index_fragments/|^CLAUDE\.md$|^\.gemini/GEMINI\.md$'
 
   # Codacy lints Markdown with its own markdownlint; .codacy.yml must skip what the hook above skips.
   - repo: local
