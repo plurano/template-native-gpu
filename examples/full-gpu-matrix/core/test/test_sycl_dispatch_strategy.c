@@ -17,6 +17,17 @@ struct dispatch_case {
     ProjSyclDispatchStrategy expected;
 };
 
+static int clear_dispatch_env(void)
+{
+#ifdef _WIN32
+    /* WHY: the Windows C runtime has no unsetenv; an empty value removes the variable. */
+    return (_putenv_s("PROJ_SYCL_DISPATCH", "") == 0) ? 0 : -1;
+#else
+    // NOLINTNEXTLINE(concurrency-mt-unsafe) /* WHY: single-threaded unit test setup */
+    return unsetenv("PROJ_SYCL_DISPATCH");
+#endif
+}
+
 int main(void)
 {
     static const struct dispatch_case cases[] = {
@@ -30,8 +41,7 @@ int main(void)
     int failed = 0;
 
     /* The env snapshot is once-only, so the unset must precede the first selector call. */
-    // NOLINTNEXTLINE(concurrency-mt-unsafe) /* WHY: single-threaded unit test setup */
-    if (unsetenv("PROJ_SYCL_DISPATCH") != 0) {
+    if (clear_dispatch_env() != 0) {
         return 1;
     }
 
