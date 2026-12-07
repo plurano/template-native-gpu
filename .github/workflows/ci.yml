@@ -64,6 +64,15 @@ jobs:
           meson compile -C build-gpu
       - name: Test (full-gpu-matrix example)
         run: meson test -C build-gpu --print-errorlogs
+      # WHY: unsigned long is 64-bit on these runners; a 32-bit build sees a narrowed SYCL area wrap.
+      - name: SYCL selector test, 32-bit build (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: |
+          sudo apt-get install -y --no-install-recommends g++-multilib
+          meson setup --werror build-m32 examples/full-gpu-matrix/core \
+            -Dc_args=-m32 -Dcpp_args=-m32 -Dc_link_args=-m32 -Dcpp_link_args=-m32
+          meson test -C build-m32 --print-errorlogs sycl-dispatch-strategy
       - name: Set up Go for praetorctl (Linux)
         if: runner.os == 'Linux'
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -75,16 +84,17 @@ jobs:
         timeout-minutes: 15
         run: |
           sudo apt-get update
-          # libclang-dpcpp-6-dev ships ur_api.h, which sycl/sycl.hpp includes.
+          # sycl/sycl.hpp includes ur_api.h (libclang-dpcpp-6-dev) and CL/cl.h (opencl-c-headers).
           sudo apt-get install -y --no-install-recommends clang \
-            nvidia-cuda-toolkit libamdhip64-dev sycl-dpcpp-6-dev libclang-dpcpp-6-dev
+            nvidia-cuda-toolkit libamdhip64-dev sycl-dpcpp-6-dev libclang-dpcpp-6-dev \
+            opencl-c-headers
           clang++ --version
           nvcc --version
       - name: Configure archive GPU lint lanes (Linux)
         if: runner.os == 'Linux'
         timeout-minutes: 5
         run: |
-          test -f /usr/lib/cuda/include/cuda_runtime.h
+          test -f /usr/lib/cuda/include/cuda.h
           python3 scripts/ci/clang-tidy/kernel-database.py cuda build-cuda-archive --toolkit /usr/lib/cuda
           test -f /usr/include/hip/hip_runtime.h
           python3 scripts/ci/clang-tidy/kernel-database.py hip build-hip-archive --toolkit /usr
