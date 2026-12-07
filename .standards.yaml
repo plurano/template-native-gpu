@@ -55,10 +55,10 @@ exceptions:
     expires: "2027-01-20"
   - rule: clang-tidy-coverage
     path: ffmpeg-patches/files/vf_project_vulkan.c
-    category: C
-    entered: "2026-11-14"
-    reason: "category C: missing FFmpeg Vulkan filter build lane"
-    expires: "2026-11-24"
+    category: A
+    entered: "2026-12-07"
+    reason: "category A: stated interval 21 days, renewed 2026-12-07: missing FFmpeg Vulkan filter build lane; issue 35 slice 3 adds the lane once the main ruleset requires its new check (template-native-gpu-tidy-ffmpeg-ruleset-order), then removes this entry"
+    expires: "2026-12-28"
 overrides:
   branch_protection:
     enforce_linear_history: true
