@@ -157,6 +157,8 @@ jobs:
         run: bash scripts/ci/codacy-config_test.sh
       - name: Codacy markdownlint skips what the pre-commit hook skips (.codacy.yml)
         run: python3 scripts/ci/codacy-config.py
+      - name: clang-tidy runner kills the native child on timeout (planted cases)
+        run: bash scripts/ci/clang-tidy/run_test.sh
 
   helm-chart:
     name: helm chart (schema + gpu vendor keys)
