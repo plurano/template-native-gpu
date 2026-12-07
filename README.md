@@ -129,7 +129,7 @@ verifies it; licence texts are in [`LICENSES/`](LICENSES/). See also
 [NOTICE](NOTICE) and [ADR-0005](docs/adr/0005-eupl-licence.md).
 
 <!-- praetor:readme-governance:start -->
-[![HISS Adopted][praetor-hiss-badge]][praetor-hiss-agents]
+![HISS Adopted][praetor-hiss-badge]
 
 Praetor manages this repository's declared governance policy. This managed
 block records adoption state; it is not a verification certificate.
@@ -147,5 +147,4 @@ generated agent context against `AGENTS.md`.
 10 recorded infractions; audit forbids growth.
 
 [praetor-hiss-badge]: https://img.shields.io/badge/Standards-HISS%20Adopted%20(10%20baselined)-yellow
-[praetor-hiss-agents]: https://github.com/golusoris/template-native-gpu/blob/HEAD/AGENTS.md
 <!-- praetor:readme-governance:end -->

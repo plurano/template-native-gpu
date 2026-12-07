@@ -73,7 +73,7 @@
             "context": "required-checks"
           },
           {
-            "context": "REUSE lint"
+            "context": "Licence / REUSE lint"
           },
           {
             "context": "ASan + UBSan"

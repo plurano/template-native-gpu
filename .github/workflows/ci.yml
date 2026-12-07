@@ -108,7 +108,7 @@ jobs:
         if: runner.os == 'Linux'
         env:
           # Praetor engine commit whose clang-tidy coverage gate this job runs.
-          PRAETOR_REF: 18fe7d2d1f73bf80cb5ecce2717b3c70813e3607
+          PRAETOR_REF: e82a23c15e20d5f361fe06ce2cc7becd849d1b4b
         run: |
           python3 -m venv "$RUNNER_TEMP/clang-tidy"
           "$RUNNER_TEMP/clang-tidy/bin/python" -m pip install \
