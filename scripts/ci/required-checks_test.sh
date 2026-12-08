@@ -89,10 +89,13 @@ expect_failure 'release head Bots author' 'CodeRabbit: completed/skipped' "$rele
 readonly budget_name='Sourcery review' budget_app=sourcery-ai
 workflow="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.github/workflows/required-aggregator.yml"
 readonly workflow
-# The cases judge the workflow's own regex: exactly one single-quoted BUDGET_SKIP_TEXT line, or the suite fails.
-budget_regex="$(sed -n "s/^ *BUDGET_SKIP_TEXT: '\\([^']*\\)'\$/\\1/p" "$workflow")"
-if [[ -z "$budget_regex" || "$budget_regex" == *$'\n'* ]]; then
-  printf 'FAIL workflow BUDGET_SKIP_TEXT: expected one single-quoted value in %s, got:\n%s\n' "$workflow" "$budget_regex" >&2
+# The cases judge the workflow's own regex: exactly one BUDGET_SKIP_TEXT line with a nonempty single-quoted
+# value, or the suite fails. Lines are counted first, since $(...) drops a trailing empty duplicate's record.
+budget_lines="$(sed -n '/^ *BUDGET_SKIP_TEXT:/p' "$workflow")"
+budget_regex="$(printf '%s\n' "$budget_lines" | sed -n "s/^ *BUDGET_SKIP_TEXT: '\\([^']*\\)'\$/\\1/p")"
+if [[ "$budget_lines" == *$'\n'* || -z "$budget_regex" ]]; then
+  printf 'FAIL workflow BUDGET_SKIP_TEXT: expected one line with a single-quoted value in %s, got:\n%s\n' \
+    "$workflow" "$budget_lines" >&2
   exit 1
 fi
 readonly budget_regex
