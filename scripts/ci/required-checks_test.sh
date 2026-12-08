@@ -87,8 +87,20 @@ expect_failure 'release head lowercase bot author' 'CodeRabbit: completed/skippe
 expect_failure 'release head Bots author' 'CodeRabbit: completed/skipped' "$release_skipped" '' "$release_ref" o/r o/r CodeRabbit Bots
 
 readonly budget_name='Sourcery review' budget_app=sourcery-ai
-readonly budget_regex='review budget of [0-9,]+ diff characters for the last 7 days'
+workflow="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.github/workflows/required-aggregator.yml"
+readonly workflow
+# The cases judge the workflow's own regex: exactly one BUDGET_SKIP_TEXT line with a nonempty single-quoted
+# value, or the suite fails. Lines are counted first, since $(...) drops a trailing empty duplicate's record.
+budget_lines="$(sed -n '/^ *BUDGET_SKIP_TEXT:/p' "$workflow")"
+budget_regex="$(printf '%s\n' "$budget_lines" | sed -n "s/^ *BUDGET_SKIP_TEXT: '\\([^']*\\)'\$/\\1/p")"
+if [[ "$budget_lines" == *$'\n'* || -z "$budget_regex" ]]; then
+  printf 'FAIL workflow BUDGET_SKIP_TEXT: expected one line with a single-quoted value in %s, got:\n%s\n' \
+    "$workflow" "$budget_lines" >&2
+  exit 1
+fi
+readonly budget_regex
 readonly budget_summary="Sorry @someone, you've used your own review budget of 250,000 diff characters for the last 7 days."
+readonly limit_summary='Sourcery has reached its review limit for now, so it did not review this pull request.'
 
 # run_budget TEXT RUNS [NAME [APP]]: judge RUNS with the budget skip set to TEXT, NAME and APP (default the workflow's).
 run_budget() {
@@ -132,6 +144,19 @@ expect_budget 'budget text on another check' fail 'extra: completed/skipped' "$b
 expect_budget 'budget text from another app' fail 'Sourcery review: completed/skipped' "$budget_regex" \
   "$base$(app_run "$budget_name" github-actions skipped "$budget_summary")"
 expect_budget 'budget skip switched off by empty text' fail 'Sourcery review: completed/skipped' '' "$base$budget_skip"
+expect_budget 'review limit skip' pass '' "$budget_regex" "$base$(app_run "$budget_name" "$budget_app" skipped "$limit_summary")"
+expect_budget 'review limit text from another app' fail 'Sourcery review: completed/skipped' "$budget_regex" \
+  "$base$(app_run "$budget_name" github-actions skipped "$limit_summary")"
+expect_budget 'review limit text on another check' fail 'extra: completed/skipped' "$budget_regex" \
+  "$base$(app_run extra "$budget_app" skipped "$limit_summary")"
+expect_budget 'review limit for today' fail 'Sourcery review: completed/skipped' "$budget_regex" \
+  "$base$(app_run "$budget_name" "$budget_app" skipped "${limit_summary/for now/for today}")"
+expect_budget 'monthly review limit' fail 'Sourcery review: completed/skipped' "$budget_regex" \
+  "$base$(app_run "$budget_name" "$budget_app" skipped "${limit_summary/its review/its monthly review}")"
+expect_budget 'Sourcery failure with review limit text' fail 'Sourcery review: completed/failure' "$budget_regex" \
+  "$base$(app_run "$budget_name" "$budget_app" failure "$limit_summary")"
+expect_budget 'Sourcery neutral with review limit text' fail 'Sourcery review: completed/neutral' "$budget_regex" \
+  "$base$(app_run "$budget_name" "$budget_app" neutral "$limit_summary")"
 # An empty name or app must switch the path off even for a run that carries that empty value.
 expect_budget 'budget skip switched off by empty name' fail ': completed/skipped' "$budget_regex" \
   "$base$(app_run '' "$budget_app" skipped "$budget_summary")" ''
