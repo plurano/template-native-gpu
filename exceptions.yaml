@@ -1,7 +1,8 @@
 ---
 # Dated exceptions for open code-scanning alerts that a change in this repository cannot clear yet.
-# Each row names the alert rule, an optional file path, the tracking issue, the reason and a category whose interval
-# caps the expiry: B 3 days, C 10 days, D 120 days. After the expiry the alert counts as open again.
+# Each row names the alert rule, an optional file path, the reason and a category whose interval
+# caps the expiry: B 3 days, C 10 days, D 120 days. A row names its tracking issue when this
+# repository tracks the fix. After the expiry the alert counts as open again.
 exceptions:
   - rule: VulnerabilitiesID
     issue: plurano/template-native-gpu#67
