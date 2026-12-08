@@ -1,0 +1,21 @@
+---
+# Dated exceptions for open code-scanning alerts that a change in this repository cannot clear yet.
+# Each row names the alert rule, an optional file path, the reason and a category whose interval
+# caps the expiry: B 3 days, C 10 days, D 120 days. A row names its tracking issue when this
+# repository tracks the fix. After the expiry the alert counts as open again.
+exceptions:
+  - rule: VulnerabilitiesID
+    issue: plurano/template-native-gpu#67
+    reason: >-
+      Scorecard counts the 30 filelock advisories on the 4.2.1 pin; the Renovate update to 4.3.0 fixes all of them
+      and lands once issue 67 settles how a bot pull request passes the CodeRabbit check.
+    category: C
+    entered: "2026-12-08"
+    expires: "2026-12-18"
+  - rule: CIIBestPracticesID
+    reason: >-
+      The OpenSSF Best Practices entry (project 16159) still names the repository's previous address, so Scorecard
+      finds no entry for this one; the entry's owner moves it to the current address.
+    category: D
+    entered: "2026-12-08"
+    expires: "2027-04-07"
