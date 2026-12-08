@@ -11,6 +11,7 @@ Usage:
     run.py BUILD_DIR [BUILD_DIR ...]
 """
 
+import contextlib
 import json
 import os
 import signal
@@ -26,10 +27,12 @@ REAP_TIMEOUT_S = 10
 def kill_group(proc: subprocess.Popen) -> None:
     """SIGKILL the session-leader child's whole group, then reap the leader within REAP_TIMEOUT_S."""
     # start_new_session made the group id the child pid; > 1 keeps init and "all" out of reach.
-    if hasattr(os, "killpg") and proc.pid > 1:
-        os.killpg(proc.pid, signal.SIGKILL)
-    else:
-        proc.kill()
+    # Popen.wait's Ctrl-C grace can reap a leader that exits at once; its group is then empty.
+    with contextlib.suppress(ProcessLookupError):
+        if hasattr(os, "killpg") and proc.pid > 1:
+            os.killpg(proc.pid, signal.SIGKILL)
+        else:
+            proc.kill()
     proc.wait(timeout=REAP_TIMEOUT_S)
 
 

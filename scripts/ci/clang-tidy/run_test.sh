@@ -23,15 +23,22 @@ readonly pid_file
 trap 'rm -rf "$work_dir"' EXIT
 
 # A fake clang-tidy shaped like the wheel: a Python wrapper whose native
-# child does the work; FAKE_TIDY_MODE is an exit code or "hang".
+# child does the work; FAKE_TIDY_MODE is an exit code, "hang", or "lone"
+# (a wrapper without a child that waits alone and records its own pid).
 mkdir -p "$work_dir/bin" "$work_dir/tree/build"
 cat >"$work_dir/bin/clang-tidy" <<'EOF'
 #!/usr/bin/env python3
 import os
 import subprocess
 import sys
+import time
 
 mode = os.environ["FAKE_TIDY_MODE"]
+if mode == "lone":
+    with open(os.environ["FAKE_TIDY_PIDFILE"], "w", encoding="utf-8") as pid_out:
+        pid_out.write(str(os.getpid()))
+    time.sleep(60)
+    sys.exit(0)
 if mode != "hang":
     sys.exit(int(mode))
 native = subprocess.Popen(["sleep", "60"])
@@ -145,5 +152,36 @@ runner_rc=0
 wait "$runner" || runner_rc=$?
 echo "     run.py exit status on Ctrl-C: $runner_rc"
 expect "native child is killed on Ctrl-C" "$(native_state)" gone
+
+# Ctrl-C while the only process of the group exits at once: Popen.wait's
+# grace period reaps it, so the group is empty when run.py kills it, and the
+# interrupt must still end run.py (status 130), not a ProcessLookupError.
+rm -f "$pid_file"
+(start_run lone 30) &
+runner=$!
+started=no
+for _ in $(seq 50); do
+  if [ -s "$pid_file" ]; then
+    started=yes
+    break
+  fi
+  sleep 0.1
+done
+expect "lone clang-tidy starts before the interrupt" "$started" yes
+kill -INT "$runner"
+kill -TERM "$(cat "$pid_file")" 2>/dev/null || echo "lone clang-tidy exited before SIGTERM" >&2
+runner_state="$(wait_gone "$runner")"
+if [ "$runner_state" = alive ]; then
+  kill -9 "$runner" 2>/dev/null || echo "run.py exited before the cleanup kill" >&2
+fi
+runner_rc=0
+wait "$runner" || runner_rc=$?
+expect "Ctrl-C with an empty group ends run.py as an interrupt" "$runner_rc" 130
+if grep -q ProcessLookupError "$work_dir/stderr"; then
+  echo "FAIL Ctrl-C with an empty group raises no ProcessLookupError"
+  fail=1
+else
+  echo "ok   Ctrl-C with an empty group raises no ProcessLookupError"
+fi
 
 exit "$fail"
