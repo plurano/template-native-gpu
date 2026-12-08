@@ -9,3 +9,5 @@ engines:
       - "subprojects/**"
       - "changelog.d/**"
       - "docs/adr/_index_fragments/**"
+      - "CLAUDE.md"
+      - ".gemini/GEMINI.md"
