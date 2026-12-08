@@ -4,8 +4,8 @@
 #
 # scripts/ci/clang-tidy/run_test.sh — planted cases for run.py: a clean and a
 # failing clang-tidy keep their verdicts, and a hung one fails on the timeout
-# with its native child killed too (the pinned wheel is a wrapper that starts
-# the native binary as a child process).
+# or stops on Ctrl-C with its native child killed too (the pinned wheel is a
+# wrapper that starts the native binary as a child process).
 
 set -euo pipefail
 
@@ -14,7 +14,9 @@ readonly repo_root
 run_py="${1:-$repo_root/scripts/ci/clang-tidy/run.py}"
 readonly run_py
 
+# Physical path: run.py compares units against os.getcwd(), which resolves symlinks in TMPDIR.
 work_dir="$(mktemp -d "${TMPDIR:-/tmp}/project-tidy-run-test.XXXXXX")"
+work_dir="$(cd "$work_dir" && pwd -P)"
 readonly work_dir
 pid_file="$work_dir/native.pid"
 readonly pid_file
@@ -41,24 +43,60 @@ chmod +x "$work_dir/bin/clang-tidy"
 printf 'int main(void) { return 0; }\n' >"$work_dir/tree/a.c"
 printf '[{"directory": "%s", "file": "a.c"}]\n' "$work_dir/tree" >"$work_dir/tree/build/compile_commands.json"
 
-# run_with MODE: run.py over the fake tree with a 1 s timeout; prints its exit code.
-# Output goes to files: a surviving child holding the $(...) pipe would hide the leak.
-run_with() {
-  local rc=0
-  (
-    cd "$work_dir/tree" && PATH="$work_dir/bin:$PATH" FAKE_TIDY_MODE="$1" \
-      FAKE_TIDY_PIDFILE="$pid_file" python3 -B - "$run_py" build <<'EOF'
+# Loads run.py with the timeout from TIDY_TIMEOUT; a background job of a
+# non-interactive shell starts with SIGINT ignored, so restore Ctrl-C.
+cat >"$work_dir/load.py" <<'EOF'
 import importlib.util
+import os
+import signal
 import sys
 
+signal.signal(signal.SIGINT, signal.default_int_handler)
 spec = importlib.util.spec_from_file_location("tidy_run", sys.argv[1])
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
-module.TIDY_TIMEOUT_S = 1
+module.TIDY_TIMEOUT_S = int(os.environ["TIDY_TIMEOUT"])
 sys.exit(module.main(sys.argv[2:]))
 EOF
-  ) >"$work_dir/stdout" 2>"$work_dir/stderr" || rc=$?
+
+# start_run MODE TIMEOUT: exec run.py over the fake tree; output goes to files, because
+# a surviving child holding a $(...) pipe would hide the leak.
+start_run() {
+  cd "$work_dir/tree"
+  PATH="$work_dir/bin:$PATH" FAKE_TIDY_MODE="$1" FAKE_TIDY_PIDFILE="$pid_file" \
+    TIDY_TIMEOUT="$2" exec python3 -B "$work_dir/load.py" "$run_py" build \
+    >"$work_dir/stdout" 2>"$work_dir/stderr"
+}
+
+# run_with MODE: run.py with a 1 s timeout in a subshell; prints its exit code.
+run_with() {
+  local rc=0
+  (start_run "$1" 1) || rc=$?
   echo "$rc"
+}
+
+# wait_gone PID: prints gone once PID no longer exists (a killed child is reaped by
+# its new parent), else alive after 5 s.
+wait_gone() {
+  local _
+  for _ in $(seq 50); do
+    if ! kill -0 "$1" 2>/dev/null; then
+      echo gone
+      return 0
+    fi
+    sleep 0.1
+  done
+  echo alive
+}
+
+# native_state: gone, alive or missing for the fake's native child; kills a leak.
+native_state() {
+  local state=missing
+  if [ -s "$pid_file" ]; then state="$(wait_gone "$(cat "$pid_file")")"; fi
+  if [ "$state" = alive ]; then
+    kill -9 "$(cat "$pid_file")" 2>/dev/null || echo "native child exited before the cleanup kill" >&2
+  fi
+  echo "$state"
 }
 
 fail=0
@@ -81,23 +119,31 @@ else
   echo "FAIL hung clang-tidy names the timeout"
   fail=1
 fi
+expect "native child is killed on timeout" "$(native_state)" gone
 
-# A killed child is reaped by its new parent; give that up to 5 s.
-native_state=missing
-if [ -s "$pid_file" ]; then
-  native_state=alive
-  for _ in $(seq 50); do
-    if ! kill -0 "$(cat "$pid_file")" 2>/dev/null; then
-      native_state=gone
-      break
-    fi
-    sleep 0.1
-  done
+# Ctrl-C while clang-tidy hangs: the new session keeps the terminal's SIGINT
+# from the child, so run.py must stop the group itself.
+rm -f "$pid_file"
+(start_run hang 30) &
+runner=$!
+started=no
+for _ in $(seq 50); do
+  if [ -s "$pid_file" ]; then
+    started=yes
+    break
+  fi
+  sleep 0.1
+done
+expect "hung clang-tidy starts before the interrupt" "$started" yes
+kill -INT "$runner"
+runner_state="$(wait_gone "$runner")"
+expect "run.py exits on Ctrl-C" "$runner_state" gone
+if [ "$runner_state" = alive ]; then
+  kill -9 "$runner" 2>/dev/null || echo "run.py exited before the cleanup kill" >&2
 fi
-expect "native child is killed on timeout" "$native_state" gone
-# A leaked child (the failing case) must not outlive the test.
-if [ "$native_state" = alive ]; then
-  kill -9 "$(cat "$pid_file")" 2>/dev/null || echo "native child exited before the cleanup kill" >&2
-fi
+runner_rc=0
+wait "$runner" || runner_rc=$?
+echo "     run.py exit status on Ctrl-C: $runner_rc"
+expect "native child is killed on Ctrl-C" "$(native_state)" gone
 
 exit "$fail"

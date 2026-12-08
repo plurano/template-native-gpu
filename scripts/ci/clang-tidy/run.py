@@ -23,20 +23,26 @@ TIDY_TIMEOUT_S = 300
 REAP_TIMEOUT_S = 10
 
 
+def kill_group(proc: subprocess.Popen) -> None:
+    """SIGKILL the session-leader child's whole group, then reap the leader within REAP_TIMEOUT_S."""
+    # start_new_session made the group id the child pid; > 1 keeps init and "all" out of reach.
+    if hasattr(os, "killpg") and proc.pid > 1:
+        os.killpg(proc.pid, signal.SIGKILL)
+    else:
+        proc.kill()
+    proc.wait(timeout=REAP_TIMEOUT_S)
+
+
 def run_tidy(cmd: list[str]) -> int:
-    """Run cmd as a session leader; on timeout kill its group (wheel wrapper and native child), re-raise."""
+    """Run cmd as a session leader; on timeout or interrupt kill its group (wrapper and native child), re-raise."""
     # Fixed argv, no shell: clang-tidy plus the in-tree units read from the compile database.
     # No with-block: Popen.__exit__ waits without a deadline.
     proc = subprocess.Popen(cmd, start_new_session=True)  # noqa: S603  # nosec B603
     try:
         return proc.wait(timeout=TIDY_TIMEOUT_S)
-    except subprocess.TimeoutExpired:
-        # start_new_session made the group id the child pid; > 1 keeps init and "all" out of reach.
-        if hasattr(os, "killpg") and proc.pid > 1:
-            os.killpg(proc.pid, signal.SIGKILL)
-        else:
-            proc.kill()
-        proc.wait(timeout=REAP_TIMEOUT_S)
+    except (subprocess.TimeoutExpired, KeyboardInterrupt):
+        # The new session hides clang-tidy from the terminal's Ctrl-C, so the runner stops the group itself.
+        kill_group(proc)
         raise
 
 
