@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # scripts/ci/required-checks.sh — judge the check runs of one commit.
 #
-# Reads check runs as JSON lines ({"name","status","conclusion","app","summary"}) on stdin.
+# Reads check runs as JSON lines ({"name","status","conclusion","app","summary","id"}) on stdin.
+# Only the newest run per name and app counts (largest id): a re-run in a new check suite leaves the
+# old run listed. A group with any run lacking a numeric id is judged whole.
 # Every run must have completed with success. A run may be skipped only when
 # its name is in ALLOWED_SKIPS: jobs a change detector in the same run decided
 # are not affected. Every name in REQUIRED must be present, so a workflow that
@@ -10,7 +12,7 @@
 # BUDGET_SKIP_NAME/_APP/_TEXT (all nonempty or off): that run's skip passes only when its summary matches the regex.
 #
 # Usage:
-#   gh api .../check-runs --paginate --jq '.check_runs[]|{name,status,conclusion,app:.app.slug,summary:.output.summary}' |
+#   gh api .../check-runs --paginate --jq '.check_runs[]|{name,status,conclusion,app:.app.slug,summary:.output.summary,id}' |
 #     REQUIRED=$'a\nb' ALLOWED_SKIPS='' SELF=required-checks scripts/ci/required-checks.sh
 
 set -euo pipefail
@@ -41,8 +43,10 @@ findings="$(jq -rs --arg required "$REQUIRED" --arg allowed "${ALLOWED_SKIPS:-}"
   def names($s): $s | split("\n") | map(select(length > 0));
   def budget_skip: $budget_on == "1" and .name == $budget_name and .app == $budget_app
     and ((.summary // "") | test($budget_text));
+  def newest: group_by([.name, .app])
+    | map(if all(.[]; (.id | type) == "number") then [max_by(.id)] else . end) | add // [];
   names($required) as $req | (names($allowed) + names($release_skips)) as $skip
-  | map(select(.name != $self)) as $runs
+  | newest | map(select(.name != $self)) as $runs
   | [ $runs[]
       | select(.status != "completed"
           or (.conclusion != "success"
