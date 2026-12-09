@@ -61,6 +61,26 @@ expect_failure 'job still running' 'extra: in_progress/none' "$(ok lint)$(ok bui
 expect_failure 'required job missing' 'build: missing' "$(ok lint)$(ok extra)" ''
 expect_failure 'no check runs' 'lint: missing' '' ''
 
+# A re-run in a new check suite leaves the old run listed: only the newest run per name and app counts.
+run_id() {
+  jq -cn --arg n "$1" --arg a "$2" --arg c "$3" --argjson i "$4" '{name: $n, status: "completed", conclusion: $c, app: $a, id: $i}'
+}
+base="$(ok lint)$(ok build)"
+gha=github-actions
+reuse='Licence / REUSE lint'
+
+expect_pass 'superseded failure' "$base$(run_id x "$gha" failure 1)$(run_id x "$gha" success 2)" ''
+expect_pass 'superseded failure listed after' "$base$(run_id x "$gha" success 2)$(run_id x "$gha" failure 1)" ''
+expect_failure 'newer failure' 'x: completed/failure' "$base$(run_id x "$gha" success 1)$(run_id x "$gha" failure 2)" ''
+expect_failure 'same name other app' 'x: completed/failure' "$base$(run_id x a failure 1)$(run_id x b success 2)" ''
+expect_failure 'run without id keeps all' 'x: completed/failure' \
+  "$base$(done_as x failure)"'{"name":"x","status":"completed","conclusion":"success","id":2}' ''
+expect_failure 'newest still running' 'x: in_progress/none' \
+  "$base$(run_id x "$gha" success 1)"'{"name":"x","status":"in_progress","conclusion":null,"app":"github-actions","id":2}' ''
+expect_pass 'draft stop then ready' \
+  "$(run_id lint "$gha" success 10)$(run_id build "$gha" success 11)$(run_id "$reuse" "$gha" failure 1)$(run_id "$reuse" "$gha" success 2)" ''
+expect_failure 'newest-run rule keeps required check' 'build: missing' "$(run_id lint "$gha" success 1)$(run_id lint "$gha" success 2)" ''
+
 release_ref=release-please--branches--main--components--project
 release_skipped="$(ok lint)$(ok build)$(done_as CodeRabbit skipped)"
 release_failed="$(ok lint)$(ok build)$(done_as CodeRabbit failure)"
@@ -125,7 +145,6 @@ app_run() {
   jq -cn --arg n "$1" --arg a "$2" --arg c "$3" --arg s "$4" '{name: $n, status: "completed", conclusion: $c, app: $a, summary: $s}'
 }
 
-base="$(ok lint)$(ok build)"
 budget_skip="$(app_run "$budget_name" "$budget_app" skipped "$budget_summary")"
 
 expect_budget 'budget skip' pass '' "$budget_regex" "$base$budget_skip"
