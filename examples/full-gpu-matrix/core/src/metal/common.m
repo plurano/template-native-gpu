@@ -4,8 +4,10 @@
  *
  *  Metal backend host glue (HAVE_METAL path). Objective-C; compiled only on a
  *  darwin host (see core/meson.build add_languages('objc')). The bodies return
- *  -ENOSYS until the real MTLDevice / MTLComputePipelineState calls land. The
- *  metallib is loaded from the embedded __TEXT,__metallib section.
+ *  -ENOSYS until the real MTLDevice / MTLComputePipelineState calls land:
+ *  state init = MTLCreateSystemDefaultDevice, an MTLLibrary from the
+ *  metallib in the embedded __TEXT,__metallib section, its proj_scale_kernel
+ *  function and the compute pipeline for it.
  *  Adapted from: vmaf/core/src/metal/common.mm.
  */
 #ifdef HAVE_METAL
@@ -34,9 +36,6 @@ int proj_metal_state_init(ProjMetalState **out)
     if (out) {
         *out = NULL;
     }
-    /* TODO(template): MTLCreateSystemDefaultDevice, load the embedded metallib
-     * via the linker-defined __TEXT,__metallib section symbols, create the
-     * compute pipeline for proj_scale_kernel. */
     return -ENOSYS;
 }
 
