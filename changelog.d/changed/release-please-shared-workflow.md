@@ -1,0 +1,1 @@
+- **CI:** release-please now runs through the shared plurano/horistes release-please workflow (release-please-action v5.0.0), which mints the release App token without asking for the issues permission the App lacks.
