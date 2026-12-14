@@ -18,7 +18,8 @@
  * @file
  * PROJECT illustrative Vulkan compute filter (zero-copy, pre-encode).
  *
- * TEMPLATE: a trivial per-pixel scale+bias compute pass run entirely in VRAM.
+ * TEMPLATE: a trivial per-pixel scale+bias compute pass over every plane, run
+ * entirely in VRAM.
  * Replace the embedded GLSL and the push-constant block with your real kernel.
  * The structure here — FFVulkanContext-first priv struct, shader build in
  * init(), per-frame dispatch in filter_frame(), and the optional libproject
@@ -53,8 +54,6 @@ typedef struct ProjectVulkanContext {
 
     /* push constants — mirror the GLSL std430 block below, byte-for-byte */
     struct {
-        int32_t width;
-        int32_t height;
         float scale;
         float bias;
     } opts;
@@ -64,20 +63,38 @@ typedef struct ProjectVulkanContext {
     int meta; /* 1 => attach a libproject interop blob to each output frame */
 } ProjectVulkanContext;
 
-static const char project_comp[] = {
-    C(0, void main() {                                                       )
-    C(1,     ivec2 pos = ivec2(gl_GlobalInvocationID.xy);                    )
-    C(1,     if (pos.x >= p.width || pos.y >= p.height) return;              )
-    C(1,     vec4 c = imageLoad(src_img[0], pos);                            )
-    C(1,     c = clamp(c * p.scale + p.bias, 0.0, 1.0);                      )
-    C(1,     imageStore(dst_img[0], pos, c);                                 )
-    C(0, }                                                                   )
-};
+/* Bind the images where ff_vk_filter_process_simple() updates them: input at 0, output at 1. */
+static int add_image_bindings(FFVulkanContext *vkctx, FFVulkanShader *shd)
+{
+    const FFVulkanDescriptorSetBinding desc[] = {
+        {
+            .name       = "src_img",
+            .type       = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+            .mem_layout = ff_vk_shader_rep_fmt(vkctx->input_format, FF_VK_REP_FLOAT),
+            .mem_quali  = "readonly",
+            .dimensions = 2,
+            .elems      = av_pix_fmt_count_planes(vkctx->input_format),
+            .stages     = VK_SHADER_STAGE_COMPUTE_BIT,
+        },
+        {
+            .name       = "dst_img",
+            .type       = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+            .mem_layout = ff_vk_shader_rep_fmt(vkctx->output_format, FF_VK_REP_FLOAT),
+            .mem_quali  = "writeonly",
+            .dimensions = 2,
+            .elems      = av_pix_fmt_count_planes(vkctx->output_format),
+            .stages     = VK_SHADER_STAGE_COMPUTE_BIT,
+        },
+    };
+
+    return ff_vk_shader_add_descriptor_set(vkctx, shd, desc, 2, 0, 0);
+}
 
 /* Write the GLSL source; FFmpeg's GLSL macros append to the shader named shd. */
 static int write_shader(ProjectVulkanContext *s)
 {
     FFVulkanShader *shd = &s->shd;
+    const int planes = av_pix_fmt_count_planes(s->vkctx.output_format);
     int err;
 
     err = ff_vk_shader_init(&s->vkctx, shd, "project", VK_SHADER_STAGE_COMPUTE_BIT,
@@ -86,14 +103,25 @@ static int write_shader(ProjectVulkanContext *s)
         return err;
 
     GLSLC(0, layout(push_constant, std430) uniform pushConstants {           );
-    GLSLC(1,     int   width;                                                );
-    GLSLC(1,     int   height;                                               );
     GLSLC(1,     float scale;                                                );
     GLSLC(1,     float bias;                                                 );
-    GLSLC(0, };                                                              );
+    GLSLC(0, } p;                                                            );
     ff_vk_shader_add_push_const(shd, 0, sizeof(s->opts), VK_SHADER_STAGE_COMPUTE_BIT);
 
-    GLSLD(project_comp);
+    err = add_image_bindings(&s->vkctx, shd);
+    if (err < 0)
+        return err;
+
+    GLSLC(0, void main() {                                                   );
+    GLSLC(1,     const ivec2 pos = ivec2(gl_GlobalInvocationID.xy);          );
+    for (int i = 0; i < planes; i++) {
+        GLSLF(1, if (IS_WITHIN(pos, imageSize(dst_img[%i]))) {            ,i);
+        GLSLF(2,     vec4 c = imageLoad(src_img[%i], pos);                ,i);
+        GLSLC(2,     c = clamp(c * p.scale + p.bias, 0.0, 1.0);              );
+        GLSLF(2,     imageStore(dst_img[%i], pos, c);                     ,i);
+        GLSLC(1, }                                                           );
+    }
+    GLSLC(0, }                                                               );
     return 0;
 }
 
@@ -115,6 +143,10 @@ static av_cold int init_filter(AVFilterContext *ctx)
     }
 
     s->qf = ff_vk_qf_find(vkctx, VK_QUEUE_COMPUTE_BIT, 0);
+    if (!s->qf) {
+        spv->uninit(&spv);
+        return AVERROR(ENOTSUP);
+    }
     err = ff_vk_exec_pool_init(vkctx, s->qf, &s->e, 1, 0, 0, 0, NULL);
     if (err >= 0)
         err = write_shader(s);
@@ -176,8 +208,6 @@ static int process_frame(ProjectVulkanContext *s, AVFrame *out, AVFrame *in)
 {
     int err;
 
-    s->opts.width = in->width;
-    s->opts.height = in->height;
     s->opts.scale = s->scale;
     s->opts.bias = s->bias;
 

@@ -88,8 +88,10 @@ done
 
 # Clean stale patches, regenerate the whole range.
 rm -f "$HERE"/0*.patch
-# No signature, full index: version trailer and abbreviated hashes would depend on the local git and clone.
-git -C "$WORKTREE" format-patch --zero-commit --no-signature --full-index --start-number=1 \
+# WHY: the maintainer's git config, git version and clone size must not reach the patch bytes.
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$WORKTREE" format-patch \
+  --zero-commit --no-signature --full-index --no-thread --no-numbered \
+  --subject-prefix=PATCH --start-number=1 \
   -o "$HERE" "$BASE_TAG..HEAD"
 
 # Normalize auto-generated filenames to the series.txt names.
