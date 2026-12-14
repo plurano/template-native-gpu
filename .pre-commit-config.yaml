@@ -87,10 +87,12 @@ repos:
         # Suffix match ignores case like identify does; codacy-config.py refuses a filter that misses a judged path.
         files: '^(\.codacy\.yml|\.pre-commit-config\.yaml)$|(?i:\.(md|markdown))$'
       # Release claims are prose a release can falsify; this compares them with the local tags.
+      # A new tag changes no file, so format-lint runs the check on every pull request and push.
       - id: bestpractices-claims
         name: Best-practices release claims agree with the git tags
-        entry: python3 scripts/ci/bestpractices-claims.py
-        language: system
+        entry: python scripts/ci/bestpractices-claims.py
+        # Own virtualenv: the check needs only the standard library, and this works where python3 is no command.
+        language: python
         pass_filenames: false
         files: '^(\.bestpractices\.json|scripts/ci/bestpractices-claims\.py)$'
 

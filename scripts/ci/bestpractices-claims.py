@@ -10,7 +10,10 @@ The justifications are prose, so a release can make one false without any file c
   - "vX is the only release" unless vX is the one tag
   - "vX is the first" unless vX is the lowest tag
   - "no release has been published" and similar wording while a tag exists
-It reads tags with git, so the checkout needs them (CI: fetch-depth 0).
+It reads tags with git, so the checkout needs them (CI: fetch-depth 0); a shallow
+checkout without tags is refused (exit 2), not read as "no release". The no-release
+patterns match common wording only: they fail loud on a phrase like "no release branch"
+and miss free paraphrase, which review still has to judge.
 
 Usage:
     bestpractices-claims.py [--tags v1.0.0,v1.1.0] [FILE]   # default: this repository's file
@@ -28,8 +31,12 @@ from pathlib import Path
 GIT_TIMEOUT_S = 30
 MAX_KEYS = 1000
 VERSION = re.compile(r"\bv(\d+)\.(\d+)\.(\d+)\b")
-ONLY = re.compile(r"\b(v\d+\.\d+\.\d+) is the only release\b", re.IGNORECASE)
-FIRST = re.compile(r"\b(v\d+\.\d+\.\d+) is the first\b", re.IGNORECASE)
+ONLY = re.compile(
+    r"\b(v\d+\.\d+\.\d+) (?:is|was) the (?:first and )?only release\b"
+    r"|\bthe only release (?:is|was) (v\d+\.\d+\.\d+)",
+    re.IGNORECASE,
+)
+FIRST = re.compile(r"\b(v\d+\.\d+\.\d+)(?: (?:is|was)|,) the first\b", re.IGNORECASE)
 NO_RELEASE = re.compile(
     r"\bno (?:tagged )?releases?\b(?! artifacts?)"
     r"|\bnot (?:yet )?(?:been )?released\b"
@@ -45,13 +52,22 @@ def semver(tag: str) -> tuple[int, int, int] | None:
     return tuple(int(part) for part in match.groups()) if match else None
 
 
-def repo_tags(root: Path) -> set[str]:
-    """Return the vX.Y.Z tags of the git repository at root."""
+def git(root: Path, *args: str) -> str:
+    """Return the stdout of one git command at root; raises ValueError with git's stderr."""
     out = subprocess.run(
-        ["git", "-C", str(root), "tag", "--list", "v*"],
-        capture_output=True, text=True, check=True, timeout=GIT_TIMEOUT_S,
+        ["git", "-C", str(root), *args], capture_output=True, text=True, timeout=GIT_TIMEOUT_S,
     )
-    return {tag for tag in out.stdout.split() if semver(tag)}
+    if out.returncode != 0:
+        raise ValueError(f"git {' '.join(args)} exited {out.returncode}: {out.stderr.strip()}")
+    return out.stdout
+
+
+def repo_tags(root: Path) -> set[str]:
+    """Return the vX.Y.Z tags of the git repository at root; refuses a shallow clone without tags."""
+    tags = {tag for tag in git(root, "tag", "--list", "v*").split() if semver(tag)}
+    if not tags and git(root, "rev-parse", "--is-shallow-repository").strip() == "true":
+        raise ValueError(f"{root} is a shallow clone without tags: fetch them (fetch-depth 0) first")
+    return tags
 
 
 def justifications(path: Path) -> dict[str, str]:
@@ -69,8 +85,9 @@ def problems(key: str, text: str, tags: set[str]) -> list[str]:
         if match.group(0) not in tags:
             found.append(f"{key}: names {match.group(0)}, which is no tag")
     for match in ONLY.finditer(text):
-        if tags != {match.group(1)}:
-            found.append(f"{key}: says {match.group(1)} is the only release; tags: {', '.join(sorted(tags)) or 'none'}")
+        only = match.group(1) or match.group(2)
+        if tags != {only}:
+            found.append(f"{key}: says {only} is the only release; tags: {', '.join(sorted(tags)) or 'none'}")
     lowest = min(tags, key=semver) if tags else None
     for match in FIRST.finditer(text):
         if match.group(1) != lowest:
