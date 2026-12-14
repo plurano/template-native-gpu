@@ -1,6 +1,7 @@
-# release-please: open/maintain a release PR from Conventional Commits, and cut
-# a tag + GitHub release when that PR merges. The published `release` event then
-# triggers supply-chain.yml (build provenance + cosign + SBOM).
+# release-please: calls the shared plurano/horistes workflow, which opens and
+# maintains the release PR from Conventional Commits and, when that PR merges,
+# cuts the tag + GitHub release with the release App token. The published
+# `release` event then triggers supply-chain.yml (build provenance + cosign + SBOM).
 
 name: release-please
 on:
@@ -12,21 +13,13 @@ permissions:
 
 jobs:
   release-please:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 10
-    permissions:
-      contents: write # create tags + releases
-      pull-requests: write # maintain the release PR
-    steps:
-      # Tags, releases and the release pull request made with the workflow token start no workflow; the App token's do.
-      - name: Mint the release token
-        id: app-token
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
-        with:
-          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-      - uses: googleapis/release-please-action@a02a34c4d625f9be7cb89156071d8567266a2445 # v4.2.0
-        with:
-          token: ${{ steps.app-token.outputs.token }}
-          config-file: release-please-config.json
-          manifest-file: .release-please-manifest.json
+    name: Release please
+    permissions: {}
+    # The shared job mints the release app token, so its release pull request and release start workflows.
+    uses: plurano/horistes/.github/workflows/release-please.yml@e73a158b064caefa2cdee03190e624f72bb19d53
+    with:
+      app_client_id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+      # The release app is installed without the issues permission.
+      issues_permission: ""
+    secrets:
+      app_private_key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

@@ -54,6 +54,18 @@ int clean(void) { return 0; }
 EOF
     expect_failure 'no-system-rand' "$repo_root/scripts/ci/semgrep-scan.sh" "$test_dir/planted"
     "$repo_root/scripts/ci/semgrep-scan.sh" "$test_dir/clean"
+    # POSIX-only env setters outside the portable test helper break Windows builds.
+    mkdir -p "$test_dir/env-planted" "$test_dir/env-clean/test"
+    cat >"$test_dir/env-planted/planted.c" <<'EOF2'
+#include <stdlib.h>
+int planted(void) { return setenv("PROJ_X", "1", 1) + unsetenv("PROJ_X"); }
+EOF2
+    cat >"$test_dir/env-clean/test/test_env.h" <<'EOF2'
+#include <stdlib.h>
+static inline int helper(void) { return setenv("PROJ_X", "1", 1) + unsetenv("PROJ_X"); }
+EOF2
+    expect_failure 'posix-env-unportable' "$repo_root/scripts/ci/semgrep-scan.sh" "$test_dir/env-planted"
+    "$repo_root/scripts/ci/semgrep-scan.sh" "$test_dir/env-clean"
     printf 'semgrep scan policy tests passed\n'
     ;;
   gitleaks-scan)
