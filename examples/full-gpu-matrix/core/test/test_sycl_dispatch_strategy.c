@@ -2,8 +2,8 @@
  *  Copyright 2026 The PROJECT Authors
  *  SPDX-License-Identifier: EUPL-1.2
  */
-// NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) /* WHY: POSIX feature test macro required for unsetenv before system headers */
-#define _POSIX_C_SOURCE 200809L /* unsetenv */
+// NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) /* WHY: POSIX feature test macro test_env.h needs before system headers */
+#define _POSIX_C_SOURCE 200809L /* test_env.h */
 
 #include "test_env.h"
 

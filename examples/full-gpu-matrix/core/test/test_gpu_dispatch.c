@@ -5,8 +5,8 @@
  *  Backend-agnostic dispatch tests. No GPU required — these exercise the env
  *  parser, the once-snapshot, and the round-robin picture pool.
  */
-// NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) /* WHY: POSIX feature test macro required for setenv before system headers */
-#define _POSIX_C_SOURCE 200809L /* setenv */
+// NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) /* WHY: POSIX feature test macro test_env.h needs before system headers */
+#define _POSIX_C_SOURCE 200809L /* test_env.h */
 
 #include "test_env.h"
 

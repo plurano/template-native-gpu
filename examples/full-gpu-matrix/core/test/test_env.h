@@ -10,6 +10,10 @@
 #ifndef PROJ_TEST_ENV_H_
 #define PROJ_TEST_ENV_H_
 
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#error "define _POSIX_C_SOURCE 200809L before including test_env.h"
+#endif
+
 #include <stdlib.h>
 
 /* Returns 0 on success, -1 on failure; always overwrites an existing value. */

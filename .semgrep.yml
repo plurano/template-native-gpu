@@ -72,12 +72,16 @@ rules:
     pattern-either:
       - pattern: setenv(...)
       - pattern: unsetenv(...)
+      - pattern: putenv(...)
+      - pattern: _putenv(...)
+      - pattern: _putenv_s(...)
     paths:
       exclude:
         - "**/test/test_env.h"
     message: >
-      setenv/unsetenv are POSIX only; the Windows C runtime has neither, so the
-      file stops compiling there. Call proj_test_setenv/proj_test_unsetenv from
+      setenv/unsetenv are POSIX only and the Windows C runtime has neither, so a
+      direct environment write stops compiling on one side. Call
+      proj_test_setenv/proj_test_unsetenv from
       examples/full-gpu-matrix/core/test/test_env.h, the one portable helper.
     languages: [c, cpp]
     severity: ERROR

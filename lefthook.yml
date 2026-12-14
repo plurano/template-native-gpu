@@ -75,10 +75,13 @@ pre-push:
         ~/go/bin >&2; exit 1; fi
     semgrep-project-rules:
       run: >-
-        if command -v semgrep >/dev/null 2>&1; then semgrep scan --error
-        --metrics=off --config .semgrep.yml .; else echo semgrep is not
-        installed, install the version pinned in tools/tool-versions.env with
-        pipx install semgrep==VERSION >&2; exit 1; fi
+        pin=$(sed -n 's/^SEMGREP_VERSION=//p' tools/tool-versions.env); if
+        command -v semgrep >/dev/null 2>&1; then have=$(semgrep --version |
+        head -n 1); if [ "x$have" != "x$pin" ]; then echo semgrep $have runs,
+        CI runs the pinned $pin from tools/tool-versions.env >&2; fi; semgrep
+        scan --error --metrics=off --config .semgrep.yml .; else echo semgrep
+        is not installed, install the pinned version with pipx install
+        semgrep==$pin >&2; exit 1; fi
     docstrings:
       use_stdin: true
       run: sh .config/lefthook/engine.sh docstrings check --pre-push
