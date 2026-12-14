@@ -85,7 +85,7 @@ echo "== smoke test: filter is registered =="
 vk_run() {
   local level="$1" fmt="$2" chain="$3" extra="$4"
   shift 4
-  timeout 120 "$WORKTREE/ffmpeg" -hide_banner -nostdin -loglevel "$level" -xerror \
+  timeout 120 "$WORKTREE/ffmpeg" -hide_banner -nostdin -y -loglevel "$level" -xerror \
     -init_hw_device "vulkan=vk${VULKAN_DEVICE:+:$VULKAN_DEVICE}" -filter_hw_device vk \
     -f lavfi -i testsrc2=size=322x182:rate=25 -frames:v 3 \
     -vf "format=$fmt,hwupload,${chain}hwdownload,format=$fmt${extra}" "$@"
