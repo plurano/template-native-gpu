@@ -42,7 +42,7 @@
   "release_notes_status": "Met",
   "release_notes_justification": "Each release publishes notes that summarise its changes by kind (breaking changes, features, fixes), assembled by release-please and kept in CHANGELOG.md: https://github.com/plurano/template-native-gpu/releases/tag/v0.2.0",
   "release_notes_vulns_status": "N/A",
-  "release_notes_vulns_justification": "No publicly known run-time vulnerability has been fixed in a release: v0.2.0 is the only release, and the repository has no security advisory (GitHub API repository security advisories: 0, read 2026-11-19).",
+  "release_notes_vulns_justification": "No publicly known run-time vulnerability has been fixed in any release since v0.2.0, the first, and the repository has no security advisory (GitHub API repository security advisories: 0, read 2026-12-14).",
   "report_process_status": "Met",
   "report_process_justification": "Bug reports are submitted via GitHub Issues using the structured issue form in .github/ISSUE_TEMPLATE/bug_report.yml, as documented in SUPPORT.md and CONTRIBUTING.md. Evidence: https://github.com/plurano/template-native-gpu/blob/main/.github/ISSUE_TEMPLATE/bug_report.yml https://github.com/plurano/template-native-gpu/blob/main/SUPPORT.md",
   "report_tracker_status": "Met",

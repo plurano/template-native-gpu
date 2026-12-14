@@ -86,6 +86,13 @@ repos:
         pass_filenames: false
         # Suffix match ignores case like identify does; codacy-config.py refuses a filter that misses a judged path.
         files: '^(\.codacy\.yml|\.pre-commit-config\.yaml)$|(?i:\.(md|markdown))$'
+      # Release claims are prose a release can falsify; this compares them with the local tags.
+      - id: bestpractices-claims
+        name: Best-practices release claims agree with the git tags
+        entry: python3 scripts/ci/bestpractices-claims.py
+        language: system
+        pass_filenames: false
+        files: '^(\.bestpractices\.json|scripts/ci/bestpractices-claims\.py)$'
 
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.0
