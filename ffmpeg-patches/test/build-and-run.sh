@@ -93,8 +93,14 @@ else
     identity_md5="$(frames_md5 "$fmt" "project_vulkan=meta=1,")"
     scaled_md5="$(frames_md5 "$fmt" "project_vulkan=scale=0.5,")"
     echo "$fmt: source $source_md5 identity $identity_md5 scaled $scaled_md5"
-    [[ "$identity_md5" == "$source_md5" ]] || { echo "$fmt: identity pass changed the frame"; exit 1; }
-    [[ "$scaled_md5" != "$source_md5" ]] || { echo "$fmt: scale had no effect"; exit 1; }
+    [[ "$identity_md5" == "$source_md5" ]] || {
+      echo "$fmt: identity pass changed the frame"
+      exit 1
+    }
+    [[ "$scaled_md5" != "$source_md5" ]] || {
+      echo "$fmt: scale had no effect"
+      exit 1
+    }
   done
 fi
 
