@@ -5,7 +5,10 @@
  *  CUDA backend host glue (HAVE_CUDA path). TEMPLATE: the bodies here are
  *  illustrative stubs that return -ENOSYS even when HAVE_CUDA is set, because
  *  the real cuModuleLoadFatBinary / cuLaunchKernel calls depend on a runtime
- *  this template does not vendor. Replace with real CUDA Driver API calls.
+ *  this template does not vendor. Replace with real CUDA Driver API calls:
+ *  state init = cuInit, cuDeviceGet, cuCtxCreate, cuStreamCreate,
+ *  cuModuleLoadFatBinary(scale_kernel_ptx) and cuModuleGetFunction for
+ *  proj_scale_kernel; scale = cuLaunchKernel.
  *  The non-CUDA build uses stubs.c instead.
  */
 #ifdef HAVE_CUDA
@@ -33,8 +36,6 @@ int proj_cuda_state_init(ProjCudaState **out)
     if (out) {
         *out = NULL;
     }
-    /* TODO(template): cuInit, cuDeviceGet, cuCtxCreate, cuStreamCreate,
-     * cuModuleLoadFatBinary(scale_kernel_ptx). */
     return -ENOSYS;
 }
 

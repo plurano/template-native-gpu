@@ -16,9 +16,13 @@
 
 #include "common.h"
 
-#include <errno.h>
+#include <cerrno>
 
+/* WHY: DPC++ 6.2 parallel_for(range) calls its own deprecated overload; our calls still warn. */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 #include <sycl/sycl.hpp>
+#pragma GCC diagnostic pop
 
 struct ProjSyclState {
     sycl::queue q;
@@ -27,7 +31,7 @@ struct ProjSyclState {
 extern "C" int proj_sycl_available(void)
 {
     try {
-        sycl::device d{sycl::default_selector_v};
+        const sycl::device d{sycl::default_selector_v};
         (void)d;
         return 1;
     } catch (const sycl::exception &) {

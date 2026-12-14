@@ -56,6 +56,14 @@ Also regenerate the side-data UUID (`uuidgen`) in `libproject/src/interop.c` +
 `interop.h`, and update `your-org` / `myproject` / funding / email placeholders
 in `.github/`, `SECURITY.md`, `mkdocs.yml`, `deploy/helm/`.
 
+Then enable private vulnerability reporting in the new repository's security
+settings. Repository settings are not copied with the template, and
+`SECURITY.md` names that form as the only reporting channel.
+GitHub offers private vulnerability reporting on public repositories only: in a
+private repository, replace the reporting channel in `SECURITY.md` and the
+`Security disclosure` link in `.github/ISSUE_TEMPLATE/config.yml` with a
+contact you control.
+
 ## What you get (the cross-cutting layer)
 
 - **Build**: meson + ninja, warning-clean baseline, pkg-config export.
@@ -121,7 +129,7 @@ verifies it; licence texts are in [`LICENSES/`](LICENSES/). See also
 [NOTICE](NOTICE) and [ADR-0005](docs/adr/0005-eupl-licence.md).
 
 <!-- praetor:readme-governance:start -->
-[![HISS Adopted][praetor-hiss-badge]][praetor-hiss-agents]
+![HISS Adopted][praetor-hiss-badge]
 
 Praetor manages this repository's declared governance policy. This managed
 block records adoption state; it is not a verification certificate.
@@ -136,8 +144,7 @@ integrity, and the debt ratchet.
 generated agent context against `AGENTS.md`.
 
 **Debt Baseline**: `.standards-baseline.json` anchors the debt ratchet at
-8 recorded infractions; audit forbids growth.
+10 recorded infractions; audit forbids growth.
 
-[praetor-hiss-badge]: https://img.shields.io/badge/Standards-HISS%20Adopted%20(8%20baselined)-yellow
-[praetor-hiss-agents]: https://github.com/golusoris/template-native-gpu/blob/HEAD/AGENTS.md
+[praetor-hiss-badge]: https://img.shields.io/badge/Standards-HISS%20Adopted%20(10%20baselined)-yellow
 <!-- praetor:readme-governance:end -->

@@ -1,0 +1,1 @@
+- Check that the release claims in `.bestpractices.json` agree with the repository's tags (`scripts/ci/bestpractices-claims.py`, planted cases in `scripts/ci/bestpractices-claims_test.sh`), in the `format-lint` CI job and as the pre-commit hook `bestpractices-claims`; the vulnerability-notes justification no longer names v0.2.0 as the only release.

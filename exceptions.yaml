@@ -1,0 +1,13 @@
+---
+# Dated exceptions for open code-scanning alerts that a change in this repository cannot clear yet.
+# Each row names the alert rule, an optional file path, the reason and a category whose interval
+# caps the expiry: B 3 days, C 10 days, D 120 days. A row names its tracking issue when this
+# repository tracks the fix. After the expiry the alert counts as open again.
+exceptions:
+  - rule: CIIBestPracticesID
+    reason: >-
+      The OpenSSF Best Practices entry (project 16159) still names the repository's previous address, so Scorecard
+      finds no entry for this one; the entry's owner moves it to the current address.
+    category: D
+    entered: "2026-12-08"
+    expires: "2027-04-07"

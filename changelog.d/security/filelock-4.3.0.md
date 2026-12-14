@@ -1,0 +1,1 @@
+- Lock filelock 4.3.0 in the dev image, which fixes 30 advisories against 4.2.1 (GHSA-22wc-j8c9-7gxg and others); the filelock cutoff in the recorded `uv pip compile` command moves to 2026-11-23, so a regenerated lock keeps the fix.

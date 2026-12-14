@@ -1,0 +1,1 @@
+- `SECURITY.md` and the `Security disclosure` link in `.github/ISSUE_TEMPLATE/config.yml` now point to GitHub's guide to private vulnerability reporting instead of a placeholder address, so the link works in every copy of the template.

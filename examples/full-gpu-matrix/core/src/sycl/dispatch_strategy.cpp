@@ -9,6 +9,7 @@
  */
 #include "dispatch_strategy.h"
 
+#include <climits>
 #include <cstdint>
 
 #include "../gpu_dispatch_env.h"
@@ -33,6 +34,8 @@ extern "C" ProjSyclDispatchStrategy proj_sycl_select_strategy(const char *featur
         return static_cast<ProjSyclDispatchStrategy>(idx);
 
     const std::uint64_t area = static_cast<std::uint64_t>(frame_w) * frame_h;
+    /* WHY: unsigned long (32-bit on LLP64) wraps at 2^32; break the build, not the selector. */
+    static_assert(sizeof(area) * CHAR_BIT >= 64, "frame area must hold UINT_MAX * UINT_MAX");
     return (area >= PROJ_SYCL_DEFAULT_AREA_THRESHOLD) ? PROJ_SYCL_DISPATCH_GRAPH_REPLAY :
                                                         PROJ_SYCL_DISPATCH_DIRECT;
 }

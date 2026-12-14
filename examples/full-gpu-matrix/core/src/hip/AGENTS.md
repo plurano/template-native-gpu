@@ -6,6 +6,9 @@ HIP (AMD ROCm) backend (CUDA twin). Pipeline: `scale_kernel.hip` ->
 
 - `common.c` real bodies behind `#ifdef HAVE_HIP`; embedded blob behind
   `#ifdef HAVE_HIPCC`. No-HIP build links `stubs.c` (`-ENOSYS`).
+- No-HIP build also compiles `common.c` + `dispatch_strategy.c` with
+  `HAVE_HIP` into unlinked `project_gpu_host_lint` archive (clang-tidy lane).
+  Keep both free of ROCm SDK headers.
 - GFX target discovery (`core/meson.build`): explicit
   `-Dhip_gfx_targets=` -> `rocm_agent_enumerator` -> multi-target fallback
   (`gfx90a,gfx1030,gfx1100`); no-GPU sandbox still emits runnable fat binary.

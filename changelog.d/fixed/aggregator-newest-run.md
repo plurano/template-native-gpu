@@ -1,0 +1,1 @@
+- The `required-checks` aggregator judges only the newest check run per name and app. A run that a re-run in a new check suite superseded, such as the REUSE draft stop of a pull request later marked ready, no longer blocks the merge.
