@@ -158,6 +158,11 @@ jobs:
         run: bash scripts/ci/codacy-config_test.sh
       - name: Codacy markdownlint skips what the pre-commit hook skips (.codacy.yml)
         run: python3 scripts/ci/codacy-config.py
+      - name: Best-practices claim check refuses its planted cases
+        run: bash scripts/ci/bestpractices-claims_test.sh
+      # fetch-depth 0 above brings the tags the release claims are read against.
+      - name: Best-practices release claims agree with the tags (.bestpractices.json)
+        run: python3 scripts/ci/bestpractices-claims.py
       - name: clang-tidy runner kills the native child on timeout (planted cases)
         run: bash scripts/ci/clang-tidy/run_test.sh
 
