@@ -88,8 +88,10 @@ done
 
 # Clean stale patches, regenerate the whole range.
 rm -f "$HERE"/0*.patch
-# WHY: the maintainer's git config, git version and clone size must not reach the patch bytes.
+# WHY: ignore global and system git config, and pin the clone-local settings that change patch text (prefixes, diff algorithm, context, attach, cover letter, To, Cc, extra headers).
 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$WORKTREE" format-patch \
+  --default-prefix --diff-algorithm=myers --unified=3 --no-attach --no-cover-letter \
+  --no-to --no-cc --no-add-header \
   --zero-commit --no-signature --full-index --no-thread --no-numbered \
   --subject-prefix=PATCH --start-number=1 \
   -o "$HERE" "$BASE_TAG..HEAD"

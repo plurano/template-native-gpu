@@ -48,6 +48,7 @@ typedef struct ProjectVulkanContext {
     FFVulkanContext vkctx; /* MUST be first — generic init casts priv to this */
 
     int initialized;
+    int init_err; /* first init_filter failure; replayed so a failed init never reruns */
     FFVkExecPool e;
     AVVulkanDeviceQueueFamily *qf;
     FFVulkanShader shd;
@@ -148,6 +149,8 @@ static av_cold int init_filter(AVFilterContext *ctx)
         return AVERROR(ENOTSUP);
     }
     err = ff_vk_exec_pool_init(vkctx, s->qf, &s->e, 1, 0, 0, 0, NULL);
+    if (err < 0)
+        memset(&s->e, 0, sizeof(s->e)); /* the failed init freed the pool; keep uninit off dangling pointers */
     if (err >= 0)
         err = write_shader(s);
     if (err >= 0) {
@@ -165,6 +168,13 @@ static av_cold int init_filter(AVFilterContext *ctx)
         spv->free_shader(spv, &spv_opaque);
     spv->uninit(&spv);
     return err;
+}
+
+/* Free a libproject blob with libproject's own allocator. */
+static void free_blob(void *opaque, uint8_t *data)
+{
+    (void)opaque;
+    proj_blob_free(data);
 }
 
 /* Attach a libproject side-data blob announcing this filter ran. */
@@ -191,7 +201,7 @@ static int attach_interop(AVFrame *out)
     if (proj_blob_pack(&meta, &sec, 1, &blob, &len) != PROJ_OK)
         return AVERROR(ENOMEM);
 
-    buf = av_buffer_create(blob, len, NULL, NULL, 0);
+    buf = av_buffer_create(blob, len, free_blob, NULL, 0);
     if (!buf) {
         proj_blob_free(blob);
         return AVERROR(ENOMEM);
@@ -220,6 +230,20 @@ static int process_frame(ProjectVulkanContext *s, AVFrame *out, AVFrame *in)
     return err;
 }
 
+/* Run init_filter once; a failure is kept and returned to every later frame. */
+static int ensure_init(AVFilterContext *ctx)
+{
+    ProjectVulkanContext *s = ctx->priv;
+
+    if (s->init_err < 0)
+        return s->init_err;
+    if (!s->initialized) {
+        s->init_err = init_filter(ctx);
+        return s->init_err;
+    }
+    return 0;
+}
+
 /* Filter one frame; consumes in and passes a new frame to the output link. */
 static int filter_frame(AVFilterLink *link, AVFrame *in)
 {
@@ -227,10 +251,8 @@ static int filter_frame(AVFilterLink *link, AVFrame *in)
     ProjectVulkanContext *s = ctx->priv;
     AVFilterLink *outlink = ctx->outputs[0];
     AVFrame *out = NULL;
-    int err = 0;
+    int err = ensure_init(ctx);
 
-    if (!s->initialized)
-        err = init_filter(ctx);
     if (err >= 0) {
         out = ff_get_video_buffer(outlink, outlink->w, outlink->h);
         if (!out)
