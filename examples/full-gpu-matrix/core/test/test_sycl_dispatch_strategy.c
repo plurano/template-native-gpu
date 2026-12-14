@@ -19,6 +19,7 @@ struct dispatch_case {
     ProjSyclDispatchStrategy expected;
 };
 
+/* Runs every selector case with PROJ_SYCL_DISPATCH unset; returns 1 on any mismatch. */
 int main(void)
 {
     static const struct dispatch_case cases[] = {

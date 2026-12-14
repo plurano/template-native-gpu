@@ -45,6 +45,7 @@ static void test_parse(void)
     assert(proj_gpu_dispatch_parse_env(NULL, "vif", names, &idx) == 0);
 }
 
+/* Checks that the env snapshot is read once and ignores later writes. */
 static void test_env_snapshot(void)
 {
     /* The snapshot is once-only; setenv after the first read is not observed. */
