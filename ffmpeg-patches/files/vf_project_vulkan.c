@@ -190,6 +190,7 @@ static int process_frame(ProjectVulkanContext *s, AVFrame *out, AVFrame *in)
     return err;
 }
 
+/* Filter one frame; consumes in and passes a new frame to the output link. */
 static int filter_frame(AVFilterLink *link, AVFrame *in)
 {
     AVFilterContext *ctx = link->dst;

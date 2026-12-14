@@ -19,8 +19,8 @@ ADR: docs/adr/0003-ffmpeg-patch-stack.md
  configure                       |   2 +
  libavfilter/Makefile            |   1 +
  libavfilter/allfilters.c        |   1 +
- libavfilter/vf_project_vulkan.c | 268 ++++++++++++++++++++++++++++++++
- 4 files changed, 272 insertions(+)
+ libavfilter/vf_project_vulkan.c | 269 ++++++++++++++++++++++++++++++++
+ 4 files changed, 273 insertions(+)
  create mode 100644 libavfilter/vf_project_vulkan.c
 
 diff --git a/configure b/configure
@@ -69,10 +69,10 @@ index e26859e159145db21b5b1e15423caca087d6f9fa..eafe2612bee7dbc09445286701e95e39
  extern const FFFilter ff_vf_phase;
 diff --git a/libavfilter/vf_project_vulkan.c b/libavfilter/vf_project_vulkan.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..b6eab2cf328b4bc198b98b23d0132cef93410159
+index 0000000000000000000000000000000000000000..22b03ea05a7a57e519b5f230c2925d90788de85d
 --- /dev/null
 +++ b/libavfilter/vf_project_vulkan.c
-@@ -0,0 +1,268 @@
+@@ -0,0 +1,269 @@
 +/*
 + * Copyright 2026 The PROJECT Authors
 + *
@@ -265,6 +265,7 @@ index 0000000000000000000000000000000000000000..b6eab2cf328b4bc198b98b23d0132cef
 +    return err;
 +}
 +
++/* Filter one frame; consumes in and passes a new frame to the output link. */
 +static int filter_frame(AVFilterLink *link, AVFrame *in)
 +{
 +    AVFilterContext *ctx = link->dst;
