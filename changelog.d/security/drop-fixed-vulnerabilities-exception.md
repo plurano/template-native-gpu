@@ -1,0 +1,1 @@
+- Drop the dated exception for the Scorecard `VulnerabilitiesID` alert: filelock 4.3.0 fixed the alert, so a new dependency advisory counts as open at once.
