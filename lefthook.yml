@@ -73,6 +73,12 @@ pre-push:
         gitleaks v8.30.1 release archive binary - a Go-built gitleaks lacks the
         version stamp and shadows the pinned binary when earlier on PATH e.g.
         ~/go/bin >&2; exit 1; fi
+    semgrep-project-rules:
+      run: >-
+        if command -v semgrep >/dev/null 2>&1; then semgrep scan --error
+        --metrics=off --config .semgrep.yml .; else echo semgrep is not
+        installed, install the version pinned in tools/tool-versions.env with
+        pipx install semgrep==VERSION >&2; exit 1; fi
     docstrings:
       use_stdin: true
       run: sh .config/lefthook/engine.sh docstrings check --pre-push

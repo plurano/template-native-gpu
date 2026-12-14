@@ -5,6 +5,8 @@
 // NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) /* WHY: POSIX feature test macro required for unsetenv before system headers */
 #define _POSIX_C_SOURCE 200809L /* unsetenv */
 
+#include "test_env.h"
+
 #include "../src/sycl/dispatch_strategy.h"
 
 #include <limits.h>
@@ -16,17 +18,6 @@ struct dispatch_case {
     unsigned height;
     ProjSyclDispatchStrategy expected;
 };
-
-static int clear_dispatch_env(void)
-{
-#ifdef _WIN32
-    /* WHY: the Windows C runtime has no unsetenv; an empty value removes the variable. */
-    return (_putenv_s("PROJ_SYCL_DISPATCH", "") == 0) ? 0 : -1;
-#else
-    // NOLINTNEXTLINE(concurrency-mt-unsafe) /* WHY: single-threaded unit test setup */
-    return unsetenv("PROJ_SYCL_DISPATCH");
-#endif
-}
 
 int main(void)
 {
@@ -41,7 +32,7 @@ int main(void)
     int failed = 0;
 
     /* The env snapshot is once-only, so the unset must precede the first selector call. */
-    if (clear_dispatch_env() != 0) {
+    if (proj_test_unsetenv("PROJ_SYCL_DISPATCH") != 0) {
         return 1;
     }
 
