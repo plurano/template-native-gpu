@@ -65,7 +65,7 @@ set +e
 output="$(cd "$work_dir" && GIT_CEILING_DIRECTORIES="$work_dir" python3 "$check" "$work_dir/outside.json" 2>&1)"
 status=$?
 set -e
-if [[ $status -ne 2 || "$output" != *"git tag --list v* exited"* ]]; then
+if [[ $status -ne 2 || "$output" != *"bestpractices-claims: git "*" exited "* ]]; then
   printf 'expected rc 2 outside a repository, got %d:\n%s\n' "$status" "$output" >&2
   exit 1
 fi
@@ -73,16 +73,18 @@ fi
 git -C "$work_dir" init -q origin
 git -C "$work_dir/origin" -c user.name=t -c user.email=t@example.invalid -c commit.gpgSign=false commit -q --allow-empty -m one
 git -C "$work_dir/origin" -c user.name=t -c user.email=t@example.invalid -c commit.gpgSign=false commit -q --allow-empty -m two
-git -C "$work_dir/origin" -c tag.gpgSign=false tag v0.2.0
-git clone -q --depth 1 --no-tags "file://$work_dir/origin" "$work_dir/shallow"
-plant shallow-claims 'Nothing fixed yet.'
+git -C "$work_dir/origin" -c tag.gpgSign=false tag v0.2.0 HEAD~1
+git -C "$work_dir/origin" -c tag.gpgSign=false tag v0.2.1
+# Depth 1 fetches only v0.2.1, so "v0.2.1 is the first and only release" would pass on it.
+git clone -q --depth 1 "file://$work_dir/origin" "$work_dir/shallow"
+plant shallow-claims 'v0.2.1 is the first and only release.'
 cp "$work_dir/shallow-claims.json" "$work_dir/shallow/.bestpractices.json"
 set +e
 output="$(python3 "$check" "$work_dir/shallow/.bestpractices.json" 2>&1)"
 status=$?
 set -e
-if [[ $status -ne 2 || "$output" != *"shallow clone without tags"* ]]; then
-  printf 'expected rc 2 on a shallow clone without tags, got %d:\n%s\n' "$status" "$output" >&2
+if [[ $status -ne 2 || "$output" != *"is a shallow clone"* ]]; then
+  printf 'expected rc 2 on a shallow clone, got %d:\n%s\n' "$status" "$output" >&2
   exit 1
 fi
 

@@ -10,8 +10,9 @@ The justifications are prose, so a release can make one false without any file c
   - "vX is the only release" unless vX is the one tag
   - "vX is the first" unless vX is the lowest tag
   - "no release has been published" and similar wording while a tag exists
-It reads tags with git, so the checkout needs them (CI: fetch-depth 0); a shallow
-checkout without tags is refused (exit 2), not read as "no release". The no-release
+It reads tags with git, so the checkout needs all of them (CI: fetch-depth 0); a
+shallow checkout is refused (exit 2), because it can hold only the tags of the commits
+it fetched and so read as fewer releases than exist. The no-release
 patterns match common wording only: they fail loud on a phrase like "no release branch"
 and miss free paraphrase, which review still has to judge.
 
@@ -63,11 +64,10 @@ def git(root: Path, *args: str) -> str:
 
 
 def repo_tags(root: Path) -> set[str]:
-    """Return the vX.Y.Z tags of the git repository at root; refuses a shallow clone without tags."""
-    tags = {tag for tag in git(root, "tag", "--list", "v*").split() if semver(tag)}
-    if not tags and git(root, "rev-parse", "--is-shallow-repository").strip() == "true":
-        raise ValueError(f"{root} is a shallow clone without tags: fetch them (fetch-depth 0) first")
-    return tags
+    """Return the vX.Y.Z tags of the git repository at root; refuses a shallow clone."""
+    if git(root, "rev-parse", "--is-shallow-repository").strip() == "true":
+        raise ValueError(f"{root} is a shallow clone, whose tag set may be incomplete: fetch full history (fetch-depth 0) first")
+    return {tag for tag in git(root, "tag", "--list", "v*").split() if semver(tag)}
 
 
 def justifications(path: Path) -> dict[str, str]:
