@@ -19,8 +19,8 @@ ADR: docs/adr/0003-ffmpeg-patch-stack.md
  configure                       |   2 +
  libavfilter/Makefile            |   1 +
  libavfilter/allfilters.c        |   1 +
- libavfilter/vf_project_vulkan.c | 321 ++++++++++++++++++++++++++++++++
- 4 files changed, 325 insertions(+)
+ libavfilter/vf_project_vulkan.c | 323 ++++++++++++++++++++++++++++++++
+ 4 files changed, 327 insertions(+)
  create mode 100644 libavfilter/vf_project_vulkan.c
 
 diff --git a/configure b/configure
@@ -69,10 +69,10 @@ index e26859e159145db21b5b1e15423caca087d6f9fa..eafe2612bee7dbc09445286701e95e39
  extern const FFFilter ff_vf_phase;
 diff --git a/libavfilter/vf_project_vulkan.c b/libavfilter/vf_project_vulkan.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..1f54e347a25054325e7f71309aab1d5936b4572f
+index 0000000000000000000000000000000000000000..80acecd898971ccbcdaa3728471f0282b36879aa
 --- /dev/null
 +++ b/libavfilter/vf_project_vulkan.c
-@@ -0,0 +1,321 @@
+@@ -0,0 +1,323 @@
 +/*
 + * Copyright 2026 The PROJECT Authors
 + *
@@ -224,8 +224,10 @@ index 0000000000000000000000000000000000000000..1f54e347a25054325e7f71309aab1d59
 +        return AVERROR(ENOTSUP);
 +    }
 +    err = ff_vk_exec_pool_init(vkctx, s->qf, &s->e, 1, 0, 0, 0, NULL);
++    if (err < 0 && s->e.pool_size > 0)
++        ff_vk_exec_pool_free(vkctx, &s->e); /* a failed CreateFence returns before FFmpeg's own cleanup */
 +    if (err < 0)
-+        memset(&s->e, 0, sizeof(s->e)); /* the failed init freed the pool; keep uninit off dangling pointers */
++        memset(&s->e, 0, sizeof(s->e)); /* the freed pool keeps dangling pointers; keep uninit off them */
 +    if (err >= 0)
 +        err = write_shader(s);
 +    if (err >= 0) {

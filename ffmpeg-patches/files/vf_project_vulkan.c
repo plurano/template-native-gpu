@@ -149,8 +149,10 @@ static av_cold int init_filter(AVFilterContext *ctx)
         return AVERROR(ENOTSUP);
     }
     err = ff_vk_exec_pool_init(vkctx, s->qf, &s->e, 1, 0, 0, 0, NULL);
+    if (err < 0 && s->e.pool_size > 0)
+        ff_vk_exec_pool_free(vkctx, &s->e); /* a failed CreateFence returns before FFmpeg's own cleanup */
     if (err < 0)
-        memset(&s->e, 0, sizeof(s->e)); /* the failed init freed the pool; keep uninit off dangling pointers */
+        memset(&s->e, 0, sizeof(s->e)); /* the freed pool keeps dangling pointers; keep uninit off them */
     if (err >= 0)
         err = write_shader(s);
     if (err >= 0) {

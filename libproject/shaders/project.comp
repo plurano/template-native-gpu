@@ -13,23 +13,26 @@
 
 layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
 
-layout(binding = 0, r16ui) uniform readonly  uimage2D srcImg;
-layout(binding = 1, r16ui) uniform writeonly uimage2D dstImg;
+// One storage image per plane, as the filter binds them; the filter takes the
+// plane count and the image format from the frame (here: 3 planes, yuv420p).
+#define PLANES 3
 
-layout(push_constant, std430) uniform Params {
-    int   width;   //  0  plane width
-    int   height;  //  4  plane height
-    float scale;   //  8  multiply
-    float bias;    // 12  add (normalized 0..1)
-} pc;
+layout(set = 0, binding = 0, r8) uniform readonly  image2D src_img[PLANES];
+layout(set = 0, binding = 1, r8) uniform writeonly image2D dst_img[PLANES];
 
+layout(push_constant, std430) uniform pushConstants {
+    float scale;   //  0  multiply
+    float bias;    //  4  add (normalized 0..1)
+} p;
+
+// The dispatch covers plane 0; smaller (subsampled) planes skip positions outside them.
 void main() {
-    ivec2 gid = ivec2(gl_GlobalInvocationID.xy);
-    if (gid.x >= pc.width || gid.y >= pc.height)
-        return;
-
-    float v = float(imageLoad(srcImg, gid).r) / 65535.0;
-    v = clamp(v * pc.scale + pc.bias, 0.0, 1.0);
-
-    imageStore(dstImg, gid, uvec4(uint(round(v * 65535.0)), 0u, 0u, 0u));
+    const ivec2 pos = ivec2(gl_GlobalInvocationID.xy);
+    for (int i = 0; i < PLANES; i++) {
+        if (all(lessThan(pos, imageSize(dst_img[i])))) {
+            vec4 c = imageLoad(src_img[i], pos);
+            c = clamp(c * p.scale + p.bias, 0.0, 1.0);
+            imageStore(dst_img[i], pos, c);
+        }
+    }
 }
