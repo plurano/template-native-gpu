@@ -63,15 +63,25 @@ def source(path: Path) -> tuple[str, list[tuple[int, str]]]:
     return "\n".join(code), comments
 
 
-def claims(comment: str):
+def repository_path(root: Path, token: str) -> bool:
+    """Only explicit relative paths and known top-level entries identify this checkout."""
+    if "/" not in token or "://" in token or not token.endswith(ENDINGS):
+        return False
+    if Path(token).is_absolute() or any(mark in token for mark in "*?<>{}$"):
+        return False
+    first = token.partition("/")[0]
+    return first in (".", "..") or (root / first).exists()
+
+
+def claims(root: Path, comment: str):
     """Extract flags, variable names and file references from comment text."""
     for word in comment.split():
         for flag in FLAG.findall(word):
             yield "flag", flag
         for read, assignment in ENV.findall(word):
             yield "env", read or assignment
-        token = word.lstrip("(`'\"[<{").rstrip("`'\".,:;!?)]>}")
-        if "/" in token and "://" not in token and token.endswith(ENDINGS):
+        token = word.lstrip("(`'\"[").rstrip("`'\".,:;!)]")
+        if repository_path(root, token):
             yield "path", token
 
 
@@ -92,7 +102,7 @@ def check(root: Path, path: Path, flags: set[str], names: set[str]) -> int:
     known = {"flag": flags.union(FLAG.findall(code)), "env": names.union(NAME.findall(code))}
     failures = 0
     for number, comment in comments:
-        for kind, token in claims(comment):
+        for kind, token in claims(root, comment):
             if kind == "path":
                 found = exists(root, path.parent, token)
             else:

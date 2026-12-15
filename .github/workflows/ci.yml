@@ -85,7 +85,7 @@ jobs:
         timeout-minutes: 15
         run: |
           sudo apt-get update
-          # The SYCL headers need ur_api.h from libclang-dpcpp-6-dev and cl.h from opencl-c-headers.
+          # sycl/sycl.hpp includes ur_api.h (libclang-dpcpp-6-dev) and CL/cl.h (opencl-c-headers).
           sudo apt-get install -y --no-install-recommends clang \
             nvidia-cuda-toolkit libamdhip64-dev sycl-dpcpp-6-dev libclang-dpcpp-6-dev \
             opencl-c-headers

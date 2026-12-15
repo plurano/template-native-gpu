@@ -20,7 +20,7 @@ cd "$work_dir"
 unset "${!GIT_@}"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 git init -q
-mkdir -p scripts/ci .github/workflows .config
+mkdir -p scripts/ci .github/workflows .config changelog.d
 file=scripts/ci/sample.sh
 allow=.config/comment-claims.txt
 touch "$file" "$allow"
@@ -41,13 +41,22 @@ expect_rc 1 "$file:2: flag '--no-such-flag' not found"
 printf '%s\n' 'tool --no-such-flag=value' >>"$file"
 expect_rc 0 '' "$file"
 
+printf '%s\n' '# See ./missing.sh' >"$file"
+expect_rc 1 "$file:1: path './missing.sh' not found" "$file"
+printf '%s\n' '# See ../missing.sh' >"$file"
+expect_rc 1 "$file:1: path '../missing.sh' not found" "$file"
 printf '%s\n' '# See (scripts/ci/missing.sh).' >"$file"
 expect_rc 1 "$file:1: path 'scripts/ci/missing.sh' not found" "$file"
 touch scripts/ci/missing.sh
 expect_rc 0 '' "$file"
 mkdir scripts/ci/data
 touch scripts/ci/data/input.json
-printf '%s\n' '# See "data/input.json", https://example.org/a/b.md.' >>"$file"
+printf '%s\n' '# See "./data/input.json", https://example.org/a/b.md.' >>"$file"
+expect_rc 0 '' "$file"
+
+printf '%s\n' '# Include CL/cl.h' '# Read changelog.d/<section>/*.md' \
+  "# See scripts/*.sh scripts/?.sh scripts/<name>.sh scripts/{a,b}.sh scripts/\$name.sh" \
+  '# See <scripts/example.sh> {scripts/example.sh} scripts/example.sh?' >"$file"
 expect_rc 0 '' "$file"
 
 printf '%s\n' "echo \$NO_SUCH_VAR_SUFFIX" "# Read \$NO_SUCH_VAR" >"$file"
