@@ -27,6 +27,7 @@ static int parse(const char *env, const char *feature, int *idx)
     return proj_gpu_dispatch_parse_env(env, feature, names, idx);
 }
 
+/* Checks matches, a second token, the token boundary, an unknown feature and NULL input. */
 static void test_parse(void)
 {
     int idx = -1;
