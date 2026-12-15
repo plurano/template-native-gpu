@@ -137,8 +137,9 @@ jobs:
           BASE_TAG: 239f2c733de417201d7ad3b3b8b0d9b63285b2b1
         run: |
           bash ffmpeg-patches/generate.sh
-          if [ -n "$(git status --porcelain -- ffmpeg-patches/)" ]; then
-            git status --porcelain -- ffmpeg-patches/
+          patch_status="$(git status --porcelain -- ffmpeg-patches/)"
+          if [ -n "$patch_status" ]; then
+            printf '%s\n' "$patch_status"
             git diff -- ffmpeg-patches/
             exit 1
           fi

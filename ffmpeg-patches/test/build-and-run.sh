@@ -81,13 +81,21 @@ echo "== smoke test: filter is registered =="
 "$WORKTREE/ffmpeg" -hide_banner -filters 2>/dev/null | grep project_vulkan
 "$WORKTREE/ffmpeg" -hide_banner -h filter=project_vulkan 2>/dev/null | head -40
 
-# Run three testsrc2 frames through chain $3 in pixel format $2 at log level $1, then $4 filters; the rest are output args.
+# Limit the source too, so showinfo cannot see extra frames buffered before the output limit.
 vk_run() {
   local level="$1" fmt="$2" chain="$3" extra="$4"
+  local source="testsrc2=size=322x182:rate=25:duration=0.12"
+  local device="vulkan=vk${VULKAN_DEVICE:+:$VULKAN_DEVICE}"
   shift 4
-  timeout 120 "$WORKTREE/ffmpeg" -hide_banner -nostdin -y -loglevel "$level" -xerror \
-    -init_hw_device "vulkan=vk${VULKAN_DEVICE:+:$VULKAN_DEVICE}" -filter_hw_device vk \
-    -f lavfi -i testsrc2=size=322x182:rate=25 -frames:v 3 \
+  if [[ "$1" == --odd-420 ]]; then
+    # testsrc2 rounds down subsampled sizes. Crop exactly and allocate the planes separately.
+    source+=",format=yuv420p,lutyuv=y=64:u=64:v=64,crop=321:181:0:0:exact=1"
+    device+=",disable_multiplane=1"
+    shift
+  fi
+  timeout 120 "$WORKTREE/ffmpeg" -hide_banner -nostdin -nostats -y -loglevel "$level" -xerror \
+    -init_hw_device "$device" -filter_hw_device vk \
+    -f lavfi -i "$source" -frames:v 3 \
     -vf "format=$fmt,hwupload,${chain}hwdownload,format=$fmt${extra}" "$@"
 }
 
@@ -115,31 +123,91 @@ project_uuid() {
   echo "${hex:0:8}-${hex:8:4}-${hex:12:4}-${hex:16:4}-${hex:20:12}"
 }
 
-# Check that scale=0 gives a non-empty rawvideo output of only zero bytes; $1 = pixel format.
+# Rawvideo has no frame delimiters, so require exactly three tightly packed frames.
+raw_matches() {
+  local frame_bytes="$1" value="$2" octal total wrong
+  printf -v octal '\\%03o' "$value" || return 1
+  total="$(wc -c <"$RAW")" || return 1
+  wrong="$(LC_ALL=C tr -d "$octal" <"$RAW" | wc -c)" || return 1
+  [[ "$total" -eq $((3 * frame_bytes)) && "$wrong" -eq 0 ]]
+}
+
+# Plant a single zero frame and the wrong samples from missing bias (32) and boolean scale (115).
+check_raw_rejections() {
+  printf '\0' >"$RAW"
+  if raw_matches 1 0; then
+    echo "raw check accepted one frame"
+    exit 1
+  fi
+  printf '\040\163\123' >"$RAW"
+  if raw_matches 1 83; then
+    echo "raw check accepted incorrect scale+bias samples"
+    exit 1
+  fi
+}
+
 check_zero_bytes() {
-  local fmt="$1" total nonzero
+  local fmt="$1" frame_bytes
+  case "$fmt" in
+    nv12 | yuv420p) frame_bytes=$((322 * 182 + 2 * 161 * 91)) ;;
+    rgba) frame_bytes=$((322 * 182 * 4)) ;;
+    *) return 1 ;;
+  esac
   vk_run error "$fmt" "project_vulkan=scale=0," "" -f rawvideo "$RAW" || ff_fail "$fmt" "scale=0 raw output"
-  total="$(wc -c <"$RAW" | tr -d ' ')"
-  nonzero="$(tr -d '\0' <"$RAW" | wc -c | tr -d ' ')"
-  echo "$fmt: scale=0 bytes $total, nonzero $nonzero"
-  [[ "$total" -gt 0 ]] || {
-    echo "$fmt: scale=0 produced no output"
+  raw_matches "$frame_bytes" 0 || {
+    echo "$fmt: scale=0 expected three zero frames of $frame_bytes bytes each"
     exit 1
   }
-  [[ "$nonzero" -eq 0 ]] || {
-    echo "$fmt: scale=0 left $nonzero nonzero bytes"
+}
+
+check_scale_bias() {
+  # 8-bit UNORM maps 64 * 0.5 + 255 * 0.2 to 83, including the last chroma row and column.
+  vk_run error yuv420p "project_vulkan=scale=0.5:bias=0.2," "" --odd-420 -f rawvideo "$RAW" ||
+    ff_fail yuv420p "odd scale+bias"
+  raw_matches $((321 * 181 + 2 * 161 * 91)) 83 || {
+    echo "yuv420p: expected three 321x181 frames with every sample equal to 83"
     exit 1
   }
+  if raw_matches $((321 * 181 + 2 * 160 * 90)) 83; then
+    echo "yuv420p: raw check accepted rounded-down chroma dimensions"
+    exit 1
+  fi
+}
+
+# Match the ABI v1.0 header, little-endian PTS, grid/producer, directory and flags=1 summary.
+metadata_matches() {
+  local uuid="$1" line frame=-1 count=0 pts
+  local header=50524f4a3031000001000000480000000100000001002800
+  local producer=0000000050524f4a directory=01000000380000001000000000000000
+  local summary=00000000000000000100000000000000
+  while IFS= read -r line; do
+    if [[ "$line" =~ n:[[:space:]]*([0-9]+)[[:space:]]pts: ]]; then
+      frame="${BASH_REMATCH[1]}"
+    elif [[ "$line" == *"UUID=$uuid" ]]; then
+      [[ "$frame" == "$count" ]] || return 1
+      printf -v pts '%02x00000000000000' "$frame" || return 1
+      IFS= read -r line || return 1
+      [[ "$line" == *"User Data=$header$pts$producer$directory$summary" ]] || return 1
+      count=$((count + 1))
+    fi
+  done
+  [[ "$count" -eq 3 ]]
 }
 
 # Check that showinfo sees the project UUID with meta=1 and not without; $1 = pixel format, $2 = UUID.
 check_uuid() {
   local fmt="$1" uuid="$2" log
   log="$(vk_run info "$fmt" "project_vulkan=meta=1," ",showinfo" -f null - 2>&1)" || ff_fail "$fmt" "meta=1 showinfo"
-  [[ "$log" == *"UUID=$uuid"* ]] || {
-    echo "$fmt: meta=1 did not attach UUID $uuid"
+  metadata_matches "$uuid" <<<"$log" || {
+    echo "$fmt: expected one valid PROJECT blob on each of three frames"
     exit 1
   }
+  if metadata_matches "$uuid" <<<"${log/UUID="$uuid"/}" ||
+    metadata_matches "$uuid" <<<"${log/User Data=50524f4a/User Data=}" ||
+    metadata_matches "$uuid" <<<"${log/00000000000000000100000000000000/}"; then
+    echo "$fmt: metadata check accepted a missing UUID, corrupt header or missing summary"
+    exit 1
+  fi
   log="$(vk_run info "$fmt" "project_vulkan=meta=0," ",showinfo" -f null - 2>&1)" || ff_fail "$fmt" "meta=0 showinfo"
   [[ "$log" != *"UUID=$uuid"* ]] || {
     echo "$fmt: UUID $uuid present without meta=1"
@@ -150,10 +218,12 @@ check_uuid() {
 if [[ -n "${SKIP_FRAME_TEST:-}" ]]; then
   echo "== frame test: SKIPPED (SKIP_FRAME_TEST is set); the shader was not compiled =="
 else
-  echo "== frame test: the shader compiles, keeps every plane, zeroes at scale=0, and tags frames =="
+  echo "== frame test: identity, zero, odd-size scale+bias and per-frame metadata =="
   uuid="$(project_uuid)"
   RAW="$(mktemp "${TMPDIR:-/tmp}/project-ff-raw.XXXXXX")"
   trap 'rm -f "$RAW"' EXIT
+  check_raw_rejections
+  check_scale_bias
   for fmt in nv12 yuv420p rgba; do
     source_md5="$(frames_md5 "$fmt" "")" || ff_fail "$fmt" "source md5"
     identity_md5="$(frames_md5 "$fmt" "project_vulkan=meta=1,")" || ff_fail "$fmt" "identity md5"

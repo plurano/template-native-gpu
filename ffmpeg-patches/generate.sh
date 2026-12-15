@@ -55,14 +55,9 @@ def ins_after(path, anchor, line):
     assert line.strip() not in t, f"already present in {path}: {line!r}"
     p.write_text(t.replace(anchor, anchor + line, 1))
 
-# libproject wiring: the filter depends only on FFmpeg-KNOWN components (vulkan
-# spirv_library) — `libproject` is NOT a known config name, so it must NOT
-# appear in _deps (an unknown dep silently disables the filter). The extra lib
-# is gated by `enabled <filter> && require_pkg_config <filter> "libproject ..."`
-# (component name first, pkg spec second), which adds its cflags/libs and
-# hard-errors if it is missing.
-REQ = ('enabled project_vulkan_filter && require_pkg_config project_vulkan_filter '
-       '"libproject >= 0.1.0" project/interop.h proj_blob_pack\n')
+# Check after Vulkan detection but before check_deps appends dependency linker flags.
+REQ = ('    enabled project_vulkan_filter && enabled spirv_library &&\n'
+       '        require_pkg_config project_vulkan_filter "libproject >= 0.1.0" project/interop.h proj_blob_pack\n')
 
 if which == 'project':
     ins_before("libavfilter/allfilters.c",
@@ -75,7 +70,7 @@ if which == 'project':
               'overlay_vulkan_filter_deps="vulkan spirv_library"\n',
               'project_vulkan_filter_deps="vulkan spirv_library"\n')
     ins_before("configure",
-               'enabled cairo             && require_pkg_config cairo cairo "cairo.h" cairo_create\n',
+               '    for program in $glslc glslc glslang glslangValidator; do\n',
                REQ)
 else:
     sys.exit("unknown filter: " + which)

@@ -16,15 +16,15 @@ filter is enabled.
 
 ADR: docs/adr/0003-ffmpeg-patch-stack.md
 ---
- configure                       |   2 +
+ configure                       |   3 +
  libavfilter/Makefile            |   1 +
  libavfilter/allfilters.c        |   1 +
- libavfilter/vf_project_vulkan.c | 323 ++++++++++++++++++++++++++++++++
- 4 files changed, 327 insertions(+)
+ libavfilter/vf_project_vulkan.c | 329 ++++++++++++++++++++++++++++++++
+ 4 files changed, 334 insertions(+)
  create mode 100644 libavfilter/vf_project_vulkan.c
 
 diff --git a/configure b/configure
-index 17596942749abe569c7d42f8abc1b48ce88cb148..3791684f157a48c6f1f76edb93783c25e54266d2 100755
+index 17596942749abe569c7d42f8abc1b48ce88cb148..a9016e4f7bc9288028f1419465808210aa7409f6 100755
 --- a/configure
 +++ b/configure
 @@ -4177,6 +4177,7 @@ overlay_qsv_filter_deps="libmfx"
@@ -35,14 +35,15 @@ index 17596942749abe569c7d42f8abc1b48ce88cb148..3791684f157a48c6f1f76edb93783c25
  owdenoise_filter_deps="gpl"
  pad_opencl_filter_deps="opencl"
  pan_filter_deps="swresample"
-@@ -7220,6 +7221,7 @@ done
- enabled avisynth          && { require_headers "avisynth/avisynth_c.h avisynth/avs/version.h" &&
-                                { test_cpp_condition avisynth/avs/version.h "AVS_MAJOR_VER >= 3 && AVS_MINOR_VER >= 7 && AVS_BUGFIX_VER >= 3 || AVS_MAJOR_VER >= 3 && AVS_MINOR_VER > 7 || AVS_MAJOR_VER > 3" ||
-                                  die "ERROR: AviSynth+ header version must be >= 3.7.3"; } }
-+enabled project_vulkan_filter && require_pkg_config project_vulkan_filter "libproject >= 0.1.0" project/interop.h proj_blob_pack
- enabled cairo             && require_pkg_config cairo cairo "cairo.h" cairo_create
- enabled cuda_nvcc         && { check_nvcc cuda_nvcc || die "ERROR: failed checking for nvcc."; }
- enabled chromaprint       && { check_pkg_config chromaprint libchromaprint "chromaprint.h" chromaprint_get_version ||
+@@ -7785,6 +7786,8 @@ probe_glslc(){
+ if enabled vulkan; then
+     check_pkg_config_header_only vulkan_1_4 "vulkan >= 1.4.317" "vulkan/vulkan.h" "defined VK_VERSION_1_4" ||
+         check_cpp_condition vulkan_1_4 "vulkan/vulkan.h" "defined(VK_VERSION_1_5) || (defined(VK_VERSION_1_4) && VK_HEADER_VERSION >= 317)" $vulkan_incflags
++    enabled project_vulkan_filter && enabled spirv_library &&
++        require_pkg_config project_vulkan_filter "libproject >= 0.1.0" project/interop.h proj_blob_pack
+     for program in $glslc glslc glslang glslangValidator; do
+         probe_glslc $program && break
+     done
 diff --git a/libavfilter/Makefile b/libavfilter/Makefile
 index a530cfae29be957d06d37374887198414f375555..29d7941faaaedc4a90787eee12a9e231c1d8f0d2 100644
 --- a/libavfilter/Makefile
@@ -69,10 +70,10 @@ index e26859e159145db21b5b1e15423caca087d6f9fa..eafe2612bee7dbc09445286701e95e39
  extern const FFFilter ff_vf_phase;
 diff --git a/libavfilter/vf_project_vulkan.c b/libavfilter/vf_project_vulkan.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..80acecd898971ccbcdaa3728471f0282b36879aa
+index 0000000000000000000000000000000000000000..de67ae652ebc807b628358bdfec01bd2f4e44197
 --- /dev/null
 +++ b/libavfilter/vf_project_vulkan.c
-@@ -0,0 +1,323 @@
+@@ -0,0 +1,329 @@
 +/*
 + * Copyright 2026 The PROJECT Authors
 + *
@@ -224,8 +225,14 @@ index 0000000000000000000000000000000000000000..80acecd898971ccbcdaa3728471f0282
 +        return AVERROR(ENOTSUP);
 +    }
 +    err = ff_vk_exec_pool_init(vkctx, s->qf, &s->e, 1, 0, 0, 0, NULL);
-+    if (err < 0 && s->e.pool_size > 0)
-+        ff_vk_exec_pool_free(vkctx, &s->e); /* a failed CreateFence returns before FFmpeg's own cleanup */
++    if (err < 0 && s->e.pool_size > 0) {
++        /* CreateFence can poison its output on failure. FFmpeg sets parent only on success. */
++        for (int i = 0; i < s->e.pool_size; i++) {
++            if (!s->e.contexts[i].parent)
++                s->e.contexts[i].fence = VK_NULL_HANDLE;
++        }
++        ff_vk_exec_pool_free(vkctx, &s->e);
++    }
 +    if (err < 0)
 +        memset(&s->e, 0, sizeof(s->e)); /* the freed pool keeps dangling pointers; keep uninit off them */
 +    if (err >= 0)
