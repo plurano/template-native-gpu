@@ -146,6 +146,7 @@ check_raw_rejections() {
   fi
 }
 
+# Check that scale=0 gives three zero frames of the format's size; $1 = pixel format.
 check_zero_bytes() {
   local fmt="$1" frame_bytes
   case "$fmt" in
@@ -160,8 +161,8 @@ check_zero_bytes() {
   }
 }
 
+# Check scale+bias on an odd 321x181 yuv420p frame: 8-bit UNORM maps 64 * 0.5 + 255 * 0.2 to 83 in every plane.
 check_scale_bias() {
-  # 8-bit UNORM maps 64 * 0.5 + 255 * 0.2 to 83, including the last chroma row and column.
   vk_run error yuv420p "project_vulkan=scale=0.5:bias=0.2," "" --odd-420 -f rawvideo "$RAW" ||
     ff_fail yuv420p "odd scale+bias"
   raw_matches $((321 * 181 + 2 * 161 * 91)) 83 || {
