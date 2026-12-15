@@ -58,8 +58,9 @@ def ins_after(path, anchor, line):
 # libproject wiring: the filter depends only on FFmpeg-KNOWN components (vulkan
 # spirv_library) — `libproject` is NOT a known config name, so it must NOT
 # appear in _deps (an unknown dep silently disables the filter). The extra lib
-# is gated by `enabled <filter> && require_pkg_config libproject ...`, which
-# adds its cflags/libs and hard-errors if it is missing.
+# is gated by `enabled <filter> && require_pkg_config <filter> "libproject ..."`
+# (component name first, pkg spec second), which adds its cflags/libs and
+# hard-errors if it is missing.
 REQ = ('enabled project_vulkan_filter && require_pkg_config project_vulkan_filter '
        '"libproject >= 0.1.0" project/interop.h proj_blob_pack\n')
 
