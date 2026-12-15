@@ -1,0 +1,1 @@
+- **CI:** `docker-publish` now calls the new reusable workflow `docker-build`, which builds, pushes and attests the dev container image in one job, so the image provenance reaches SLSA Build Level 3; the dated HISS-11 exception for `docker-publish.yml` is gone.

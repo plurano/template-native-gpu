@@ -71,7 +71,7 @@ contact you control.
   `security-scans` (CodeQL, semgrep, trivy, gitleaks, cargo-deny),
   `sanitizers` (ASan/UBSan/TSan + fuzz smoke), `supply-chain` (build
   provenance + cosign keyless + SBOM), `scorecard`, `docker-publish`
-  (multi-arch + provenance), `release-please`, `required-aggregator` (the
+  (calls `docker-build`: multi-arch + provenance), `release-please`, `required-aggregator` (the
   single required check).
 - **Quality config**: `.clang-format`, `.clang-tidy`, `.semgrep.yml`,
   `.gitleaks.toml`, `.cppcheck-suppressions.txt`, `.codespellrc`,
