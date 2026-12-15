@@ -55,10 +55,8 @@ static inline int proj_gpu_dispatch_parse_env(const char *env_value, const char 
 
     while (*p) {
         const char *colon;
-        const char *v;
         const char *next;
         size_t tok_name_len;
-        int idx;
 
         while (*p == ' ' || *p == '\t' || *p == ',')
             ++p;
@@ -71,8 +69,8 @@ static inline int proj_gpu_dispatch_parse_env(const char *env_value, const char 
 
         tok_name_len = (size_t)(colon - p);
         if (tok_name_len == name_len && memcmp(p, feature_name, name_len) == 0) {
-            v = colon + 1;
-            for (idx = 0; strategy_names[idx] != NULL; ++idx) {
+            const char *v = colon + 1;
+            for (int idx = 0; strategy_names[idx] != NULL; ++idx) {
                 size_t slen = strlen(strategy_names[idx]);
                 /* Boundary check: strncmp alone would match "directx" against
                  * "direct". Require a token terminator after the match. */

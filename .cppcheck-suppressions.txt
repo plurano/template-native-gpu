@@ -17,5 +17,9 @@ unusedFunction:examples/*/core/src/sycl/*
 unusedFunction:examples/*/core/src/hip/*
 unusedFunction:examples/*/core/src/metal/*
 
+# Stubbed CUDA/HIP state keeps the handle fields a real backend fills (template placeholders).
+unusedStructMember:examples/*/core/src/cuda/common.c
+unusedStructMember:examples/*/core/src/hip/common.c
+
 missingIncludeSystem
 unmatchedSuppression

@@ -21,28 +21,40 @@
 
 static const char *const names[] = {"direct", "graph", NULL};
 
+/* Parse outside assert(): with NDEBUG an assert's call would not run at all. */
+static int parse(const char *env, const char *feature, int *idx)
+{
+    return proj_gpu_dispatch_parse_env(env, feature, names, idx);
+}
+
 static void test_parse(void)
 {
     int idx = -1;
+    int rc;
 
     /* exact match */
-    assert(proj_gpu_dispatch_parse_env("vif:graph", "vif", names, &idx) == 1);
+    rc = parse("vif:graph", "vif", &idx);
+    assert(rc == 1);
     assert(idx == 1);
 
     /* second token */
     idx = -1;
-    assert(proj_gpu_dispatch_parse_env("adm:direct,vif:graph", "vif", names, &idx) == 1);
+    rc = parse("adm:direct,vif:graph", "vif", &idx);
+    assert(rc == 1);
     assert(idx == 1);
 
     /* boundary check: "graphx" must NOT match "graph" */
     idx = -1;
-    assert(proj_gpu_dispatch_parse_env("vif:graphx", "vif", names, &idx) == 0);
+    rc = parse("vif:graphx", "vif", &idx);
+    assert(rc == 0);
 
     /* unknown feature */
-    assert(proj_gpu_dispatch_parse_env("vif:graph", "psnr", names, &idx) == 0);
+    rc = parse("vif:graph", "psnr", &idx);
+    assert(rc == 0);
 
     /* NULL inputs are safe */
-    assert(proj_gpu_dispatch_parse_env(NULL, "vif", names, &idx) == 0);
+    rc = parse(NULL, "vif", &idx);
+    assert(rc == 0);
 }
 
 /* Checks that the env snapshot is read once and ignores later writes. */
