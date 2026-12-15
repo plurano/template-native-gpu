@@ -85,7 +85,7 @@ jobs:
         timeout-minutes: 15
         run: |
           sudo apt-get update
-          # sycl/sycl.hpp includes ur_api.h (libclang-dpcpp-6-dev) and CL/cl.h (opencl-c-headers).
+          # The SYCL headers need ur_api.h from libclang-dpcpp-6-dev and cl.h from opencl-c-headers.
           sudo apt-get install -y --no-install-recommends clang \
             nvidia-cuda-toolkit libamdhip64-dev sycl-dpcpp-6-dev libclang-dpcpp-6-dev \
             opencl-c-headers
@@ -160,6 +160,8 @@ jobs:
         run: python3 scripts/ci/codacy-config.py
       - name: Best-practices claim check refuses its planted cases
         run: bash scripts/ci/bestpractices-claims_test.sh
+      - name: Comment claim check refuses its planted cases
+        run: bash scripts/ci/comment-claims_test.sh
       # fetch-depth 0 above brings the tags the release claims are read against.
       - name: Best-practices release claims agree with the tags (.bestpractices.json)
         run: python3 scripts/ci/bestpractices-claims.py

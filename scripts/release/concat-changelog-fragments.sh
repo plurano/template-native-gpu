@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Concatenate per-PR changelog fragments under changelog.d/<section>/*.md into a
-# rendered Keep-a-Changelog "Unreleased" body (printed to stdout).
+# Preview the Unreleased section from the Markdown fragments described in changelog.d/README.md.
 #
 # Sections are emitted in Keep-a-Changelog order:
 #   Added -> Changed -> Deprecated -> Removed -> Fixed -> Security
