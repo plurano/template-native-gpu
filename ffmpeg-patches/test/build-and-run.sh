@@ -175,15 +175,33 @@ check_scale_bias() {
   fi
 }
 
+# An unrelated upload or device failure must not satisfy the format rejection check.
+check_unsupported_format() {
+  local fmt=yuv420p10le log
+  if log="$(vk_run error "$fmt" "project_vulkan=bias=0.2," "" -f null - 2>&1)"; then
+    echo "$fmt: project_vulkan accepted low-aligned samples"
+    exit 1
+  fi
+  [[ "$log" == *"Unsupported input format $fmt: samples must be MSB-aligned"* ]] || {
+    echo "$fmt: missing project_vulkan format error"
+    echo "$log"
+    exit 1
+  }
+}
+
 # Match the ABI v1.0 header, little-endian PTS, grid/producer, directory and flags=1 summary.
 metadata_matches() {
-  local uuid="$1" line frame=-1 count=0 pts
+  local uuid="$1" expected_blobs="${2:-3}" line frame=-1 frames=0 count=0 pts
   local header=50524f4a3031000001000000480000000100000001002800
   local producer=0000000050524f4a directory=01000000380000001000000000000000
   local summary=00000000000000000100000000000000
   while IFS= read -r line; do
-    if [[ "$line" =~ n:[[:space:]]*([0-9]+)[[:space:]]pts: ]]; then
+    if [[ "$expected_blobs" -eq 0 && "$line" == *"UUID=$uuid"* ]]; then
+      return 1
+    elif [[ "$line" =~ n:[[:space:]]*([0-9]+)[[:space:]]pts: ]]; then
       frame="${BASH_REMATCH[1]}"
+      [[ "$frame" == "$frames" ]] || return 1
+      frames=$((frames + 1))
     elif [[ "$line" == *"UUID=$uuid" ]]; then
       [[ "$frame" == "$count" ]] || return 1
       printf -v pts '%02x00000000000000' "$frame" || return 1
@@ -192,7 +210,7 @@ metadata_matches() {
       count=$((count + 1))
     fi
   done
-  [[ "$count" -eq 3 ]]
+  [[ "$frames" -eq 3 && "$count" -eq "$expected_blobs" ]]
 }
 
 # Check that showinfo sees the project UUID with meta=1 and not without; $1 = pixel format, $2 = UUID.
@@ -210,10 +228,14 @@ check_uuid() {
     exit 1
   fi
   log="$(vk_run info "$fmt" "project_vulkan=meta=0," ",showinfo" -f null - 2>&1)" || ff_fail "$fmt" "meta=0 showinfo"
-  [[ "$log" != *"UUID=$uuid"* ]] || {
-    echo "$fmt: UUID $uuid present without meta=1"
+  metadata_matches "$uuid" 0 <<<"$log" || {
+    echo "$fmt: expected three frames without UUID $uuid for meta=0"
     exit 1
   }
+  if metadata_matches "$uuid" 0 <<<"${log%* pts:*}"; then
+    echo "$fmt: meta=0 check accepted a missing frame"
+    exit 1
+  fi
 }
 
 if [[ -n "${SKIP_FRAME_TEST:-}" ]]; then
@@ -225,6 +247,7 @@ else
   trap 'rm -f "$RAW"' EXIT
   check_raw_rejections
   check_scale_bias
+  check_unsupported_format
   for fmt in nv12 yuv420p rgba; do
     source_md5="$(frames_md5 "$fmt" "")" || ff_fail "$fmt" "source md5"
     identity_md5="$(frames_md5 "$fmt" "project_vulkan=meta=1,")" || ff_fail "$fmt" "identity md5"

@@ -64,6 +64,25 @@ FFMPEG_REPO=/path/to/ffmpeg BASE_TAG=n8.1.1 ./generate.sh
 Edit the sources under `files/`, rerun `generate.sh`, and commit both the
 sources and the regenerated `*.patch` in the same change.
 
+## Known limits
+
+- **Input formats.** `vf_project_vulkan` refuses software formats whose
+  samples do not fill their 8- or 16-bit storage unit, such as `yuv420p10le`
+  (low-aligned 10-bit samples in 16-bit planes), because the shader applies
+  `bias` over the whole storage range. MSB-aligned formats such as `p010`
+  work. `check_unsupported_format` in `test/build-and-run.sh` covers it.
+- **Hang after a failed image view (FFmpeg n8.1.1).** If creating an image
+  view fails after an earlier frame was submitted, closing the filter waits
+  forever: `ff_vk_filter_process_simple` resets the execution fence before it
+  creates the views, and its failure path leaves the fence unsignaled. FFmpeg
+  fixed this in commit a1c83c513f3c ("vulkan: carry the execution context's
+  busy state in a timeline semaphore"); the first release that contains it is
+  n9.1.
+- **Leaked command pools (FFmpeg n8.1.1 and master).** If
+  `ff_vk_exec_pool_init` fails while allocating command buffers, its cleanup
+  skips the command pools it already created, so they leak. The fix is going
+  to FFmpeg upstream.
+
 ## License
 
 The sources under `files/` and the generated `*.patch` files are

@@ -32,8 +32,10 @@
 
 #include "libavutil/buffer.h"
 #include "libavutil/frame.h"
+#include "libavutil/log.h"
 #include "libavutil/mem.h"
 #include "libavutil/opt.h"
+#include "libavutil/pixdesc.h"
 #include "libavutil/vulkan_spirv.h"
 #include "libavfilter/vulkan_filter.h"
 
@@ -63,6 +65,34 @@ typedef struct ProjectVulkanContext {
     float bias;
     int meta; /* 1 => attach a libproject interop blob to each output frame */
 } ProjectVulkanContext;
+
+/* UNORM applies bias over the entire storage unit, including any unused high bits. */
+static int config_input(AVFilterLink *inlink)
+{
+    AVFilterContext *ctx = inlink->dst;
+    const FFVulkanContext *vkctx = ctx->priv;
+    const AVPixFmtDescriptor *desc;
+    int err = ff_vk_filter_config_input(inlink);
+
+    if (err < 0)
+        return err;
+    desc = av_pix_fmt_desc_get(vkctx->input_format);
+    if (!desc) {
+        av_log(ctx, AV_LOG_ERROR, "Unknown input format %d\n", vkctx->input_format);
+        return AVERROR(ENOSYS);
+    }
+    for (int i = 0; i < desc->nb_components; i++) {
+        const AVComponentDescriptor *comp = &desc->comp[i];
+        const int storage_bits = comp->depth <= 8 ? 8 : 16;
+
+        if (comp->depth + comp->shift != storage_bits) {
+            av_log(ctx, AV_LOG_ERROR, "Unsupported input format %s: samples must be MSB-aligned\n",
+                   desc->name);
+            return AVERROR(ENOSYS);
+        }
+    }
+    return 0;
+}
 
 /* Bind the images where ff_vk_filter_process_simple() updates them: input at 0, output at 1. */
 static int add_image_bindings(FFVulkanContext *vkctx, FFVulkanShader *shd)
@@ -304,7 +334,7 @@ AVFILTER_DEFINE_CLASS(project_vulkan);
 
 static const AVFilterPad project_vulkan_inputs[] = {
     { .name = "default", .type = AVMEDIA_TYPE_VIDEO, .filter_frame = filter_frame,
-      .config_props = &ff_vk_filter_config_input },
+      .config_props = &config_input },
 };
 
 static const AVFilterPad project_vulkan_outputs[] = {
