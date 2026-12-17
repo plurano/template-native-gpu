@@ -7,6 +7,7 @@
 #
 # Requires: a FFmpeg git checkout, libproject installed (pkg-config), a Vulkan
 # loader + headers, and a SPIR-V compiler (libshaderc or libglslang).
+# Frame tests also require GNU timeout and Python 3 for the host's ENOSYS.
 #
 # Env:
 #   FFMPEG_REPO  path to a FFmpeg git checkout      (default $HOME/dev/ffmpeg)
@@ -93,7 +94,7 @@ vk_run() {
     device+=",disable_multiplane=1"
     shift
   fi
-  timeout 120 "$WORKTREE/ffmpeg" -hide_banner -nostdin -nostats -y -loglevel "$level" -xerror \
+  timeout --kill-after=10 120 "$WORKTREE/ffmpeg" -hide_banner -nostdin -nostats -y -loglevel "$level" -xerror \
     -init_hw_device "$device" -filter_hw_device vk \
     -f lavfi -i "$source" -frames:v 3 \
     -vf "format=$fmt,hwupload,${chain}hwdownload,format=$fmt${extra}" "$@"
@@ -175,18 +176,26 @@ check_scale_bias() {
   fi
 }
 
-# An unrelated upload or device failure must not satisfy the format rejection check.
+# A timeout or crash can follow the diagnostic, and an unrelated failure can also return ENOSYS.
+refusal_matches() {
+  local fmt="$1" status="$2" log="$3"
+  [[ "$status" -eq "$enosys_status" && "$log" == *"Unsupported input format $fmt: samples must fill 8 or 16 bits"* ]]
+}
+
+# Require the filter to refuse format $1 with its own error and exit status.
 check_unsupported_format() {
-  local fmt=yuv420p10le log
-  if log="$(vk_run error "$fmt" "project_vulkan=bias=0.2," "" -f null - 2>&1)"; then
-    echo "$fmt: project_vulkan accepted low-aligned samples"
-    exit 1
-  fi
-  [[ "$log" == *"Unsupported input format $fmt: samples must be MSB-aligned"* ]] || {
-    echo "$fmt: missing project_vulkan format error"
+  local fmt="$1" log status=0
+  log="$(vk_run error "$fmt" "project_vulkan=bias=0.2," "" -f null - 2>&1)" || status=$?
+  refusal_matches "$fmt" "$status" "$log" || {
+    echo "$fmt: expected project_vulkan format error with status $enosys_status, got status $status"
     echo "$log"
     exit 1
   }
+  if refusal_matches "$fmt" 124 "$log" || refusal_matches "$fmt" 139 "$log" ||
+    refusal_matches "$fmt" "$status" ""; then
+    echo "$fmt: refusal check accepted a timeout, crash or missing diagnostic"
+    exit 1
+  fi
 }
 
 # Match the ABI v1.0 header, little-endian PTS, grid/producer, directory and flags=1 summary.
@@ -247,7 +256,10 @@ else
   trap 'rm -f "$RAW"' EXIT
   check_raw_rejections
   check_scale_bias
-  check_unsupported_format
+  # The shell sees the low byte of FFmpeg's AVERROR(ENOSYS).
+  enosys_status="$(python3 -c 'import errno; print(256 - errno.ENOSYS)')"
+  check_unsupported_format yuv420p10le
+  check_unsupported_format p010le
   for fmt in nv12 yuv420p rgba; do
     source_md5="$(frames_md5 "$fmt" "")" || ff_fail "$fmt" "source md5"
     identity_md5="$(frames_md5 "$fmt" "project_vulkan=meta=1,")" || ff_fail "$fmt" "identity md5"

@@ -66,7 +66,7 @@ typedef struct ProjectVulkanContext {
     int meta; /* 1 => attach a libproject interop blob to each output frame */
 } ProjectVulkanContext;
 
-/* UNORM applies bias over the entire storage unit, including any unused high bits. */
+/* The shader writes the entire UNORM storage unit, including any padding bits. */
 static int config_input(AVFilterLink *inlink)
 {
     AVFilterContext *ctx = inlink->dst;
@@ -83,10 +83,9 @@ static int config_input(AVFilterLink *inlink)
     }
     for (int i = 0; i < desc->nb_components; i++) {
         const AVComponentDescriptor *comp = &desc->comp[i];
-        const int storage_bits = comp->depth <= 8 ? 8 : 16;
 
-        if (comp->depth + comp->shift != storage_bits) {
-            av_log(ctx, AV_LOG_ERROR, "Unsupported input format %s: samples must be MSB-aligned\n",
+        if (comp->shift != 0 || (comp->depth != 8 && comp->depth != 16)) {
+            av_log(ctx, AV_LOG_ERROR, "Unsupported input format %s: samples must fill 8 or 16 bits\n",
                    desc->name);
             return AVERROR(ENOSYS);
         }
