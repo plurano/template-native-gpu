@@ -50,10 +50,10 @@ make -j libavfilter/vf_project_vulkan.o                  # single-TU check
 make -j                                                  # full build
 ```
 
-The filter is gated `project_vulkan_filter_deps="vulkan spirv_library"`, and a
-soft `require_pkg_config libproject ...` probe wires its cflags/libs. Install
-libproject where pkg-config can see it (`--prefix=/usr`, or set
-`PKG_CONFIG_PATH`) before configuring FFmpeg.
+When Vulkan, `project_vulkan_filter` and `spirv_library` are enabled,
+`configure` stops if `require_pkg_config` cannot find and link
+`libproject >= 0.1.0`. Install libproject where pkg-config can see it
+(`--prefix=/usr`, or set `PKG_CONFIG_PATH`) before configuring FFmpeg.
 
 ## Regenerate
 
@@ -63,6 +63,25 @@ FFMPEG_REPO=/path/to/ffmpeg BASE_TAG=n8.1.1 ./generate.sh
 
 Edit the sources under `files/`, rerun `generate.sh`, and commit both the
 sources and the regenerated `*.patch` in the same change.
+
+## Known limits
+
+- **Input formats.** Every component must have zero shift and a depth of
+  8 or 16 bits. The shader writes the whole storage unit, so
+  `vf_project_vulkan` rejects formats with padding above the sample
+  (`yuv420p10le`) or below it (`p010`, `p012`). `check_unsupported_format`
+  in `test/build-and-run.sh` checks the refusal for `yuv420p10le` and `p010le`.
+- **Hang after a failed image view (FFmpeg n8.1.1).** If creating an image
+  view fails after an earlier frame was submitted, closing the filter waits
+  forever: `ff_vk_filter_process_simple` resets the execution fence before it
+  creates the views, and its failure path leaves the fence unsignaled. FFmpeg
+  fixed this in commit a1c83c513f3c ("vulkan: carry the execution context's
+  busy state in a timeline semaphore"); the first release that contains it is
+  n9.1.
+- **Leaked command pools (FFmpeg n8.1.1 and master).** If
+  `ff_vk_exec_pool_init` fails while allocating command buffers, its cleanup
+  skips the command pools it already created, so they leak. The fix is going
+  to FFmpeg upstream.
 
 ## License
 

@@ -1,5 +1,6 @@
 # Meson / Ninja build trees
 /build/
+/build-ffmpeg/
 /builddir*/
 **/build/
 subprojects/*/

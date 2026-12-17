@@ -26,8 +26,14 @@ BASE_TAG="${BASE_TAG:-n8.1.1}"
 WORKTREE="${WORKTREE:-/tmp/project-ffmpeg-gen}"
 FILES_DIR="$HERE/files"
 
-git -C "$FFMPEG_REPO" worktree remove --force "$WORKTREE" 2>/dev/null || true
+if [ -e "$WORKTREE" ]; then
+  git -C "$FFMPEG_REPO" worktree remove --force "$WORKTREE"
+fi
 git -C "$FFMPEG_REPO" worktree add --detach "$WORKTREE" "$BASE_TAG"
+
+# Pin author and committer dates to the base commit so format-patch output is reproducible.
+BASE_DATE="$(git -C "$FFMPEG_REPO" log -1 --format=%aI "$BASE_TAG")"
+export GIT_AUTHOR_DATE="$BASE_DATE" GIT_COMMITTER_DATE="$BASE_DATE"
 
 # One commit per filter, in stack order, so format-patch yields 0001, 0002, ...
 filters=(project)
@@ -49,13 +55,9 @@ def ins_after(path, anchor, line):
     assert line.strip() not in t, f"already present in {path}: {line!r}"
     p.write_text(t.replace(anchor, anchor + line, 1))
 
-# libproject wiring: the filter depends only on FFmpeg-KNOWN components (vulkan
-# spirv_library) — `libproject` is NOT a known config name, so it must NOT
-# appear in _deps (an unknown dep silently disables the filter). The extra lib
-# is gated by `enabled <filter> && require_pkg_config libproject ...`, which
-# adds its cflags/libs and hard-errors if it is missing.
-REQ = ('enabled %s_filter && require_pkg_config libproject '
-       '"libproject >= 0.1.0" project/interop.h proj_blob_pack\n')
+# Check after Vulkan detection but before check_deps appends dependency linker flags.
+REQ = ('    enabled project_vulkan_filter && enabled spirv_library &&\n'
+       '        require_pkg_config project_vulkan_filter "libproject >= 0.1.0" project/interop.h proj_blob_pack\n')
 
 if which == 'project':
     ins_before("libavfilter/allfilters.c",
@@ -67,9 +69,9 @@ if which == 'project':
     ins_after("configure",
               'overlay_vulkan_filter_deps="vulkan spirv_library"\n',
               'project_vulkan_filter_deps="vulkan spirv_library"\n')
-    ins_after("configure",
-              'project_vulkan_filter_deps="vulkan spirv_library"\n',
-              REQ % "project_vulkan")
+    ins_before("configure",
+               '    for program in $glslc glslc glslang glslangValidator; do\n',
+               REQ)
 else:
     sys.exit("unknown filter: " + which)
 print(f"registration applied: {which}")
@@ -82,11 +84,21 @@ done
 
 # Clean stale patches, regenerate the whole range.
 rm -f "$HERE"/0*.patch
-git -C "$WORKTREE" format-patch --zero-commit --start-number=1 \
+# WHY: ignore global and system git config, and pin the clone-local settings that change patch text (prefixes, diff algorithm, context, attach, cover letter, To, Cc, extra headers).
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$WORKTREE" format-patch \
+  --default-prefix --diff-algorithm=myers --unified=3 --no-attach --no-cover-letter \
+  --no-to --no-cc --no-add-header \
+  --zero-commit --no-signature --full-index --no-thread --no-numbered \
+  --subject-prefix=PATCH --start-number=1 \
   -o "$HERE" "$BASE_TAG..HEAD"
 
 # Normalize auto-generated filenames to the series.txt names.
-mv "$HERE"/0001-*.patch "$HERE/0001-add-vf_project_vulkan.patch" 2>/dev/null || true
+patch_name="$HERE/0001-add-vf_project_vulkan.patch"
+for generated in "$HERE"/0001-*.patch; do
+  if [ "$generated" != "$patch_name" ]; then
+    mv "$generated" "$patch_name"
+  fi
+done
 
 git -C "$FFMPEG_REPO" worktree remove --force "$WORKTREE"
 echo "patch(es) regenerated in $HERE:"
