@@ -47,12 +47,6 @@ clang_tidy:
     - name: sycl-archive
       compile_database: build-sycl-archive/compile_commands.json
 exceptions:
-  - rule: HISS-11
-    path: .github/workflows/docker-publish.yml
-    category: A
-    entered: "2026-10-22"
-    reason: "category A: stated interval 90 days from adoption; adoption found the release workflows short of the declared supply chain (SLSA Build Level 3 declared, Level 2 measured); raise them as docs/guides/releasing.md in Praetor describes, then remove this entry"
-    expires: "2027-01-20"
   - rule: declared-linters
     tool: cppcheck
     category: A
