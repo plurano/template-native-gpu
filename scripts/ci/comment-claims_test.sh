@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 The PROJECT Authors
+# SPDX-License-Identifier: EUPL-1.2
+
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+readonly repo_root
+check="$repo_root/scripts/ci/comment-claims.py"
+readonly check
+python="$(python3 -c 'import sys; print(sys.executable)')"
+readonly python
+
+work_dir="$(mktemp -d "${TMPDIR:-/tmp}/project-comment-claims.XXXXXX")"
+readonly work_dir
+trap 'rm -rf "$work_dir"' EXIT
+cd "$work_dir"
+
+# A hook can point Git at the caller's index even after changing directory.
+unset "${!GIT_@}"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+git init -q
+mkdir -p scripts/ci .github/workflows .config changelog.d
+file=scripts/ci/sample.sh
+allow=.config/comment-claims.txt
+touch "$file" "$allow"
+git add "$file"
+
+expect_rc() {
+  local want="$1" expected="$2" output status=0
+  shift 2
+  output="$("$python" "$check" "$@" 2>&1)" || status=$?
+  if [[ $status -ne $want || "$output" != "$expected" ]]; then
+    printf 'expected rc %d and %q, got rc %d and %q\n' "$want" "$expected" "$status" "$output" >&2
+    exit 1
+  fi
+}
+
+printf '%s\n' 'tool --no-such-flag-extra' "# Try \`--no-such-flag\`." >"$file"
+expect_rc 1 "$file:2: flag '--no-such-flag' not found"
+printf '%s\n' 'tool --no-such-flag=value' >>"$file"
+expect_rc 0 '' "$file"
+
+printf '%s\n' '# See ./missing.sh' >"$file"
+expect_rc 1 "$file:1: path './missing.sh' not found" "$file"
+printf '%s\n' '# See ../missing.sh' >"$file"
+expect_rc 1 "$file:1: path '../missing.sh' not found" "$file"
+printf '%s\n' '# See (scripts/ci/missing.sh).' >"$file"
+expect_rc 1 "$file:1: path 'scripts/ci/missing.sh' not found" "$file"
+touch scripts/ci/missing.sh
+expect_rc 0 '' "$file"
+mkdir scripts/ci/data
+touch scripts/ci/data/input.json
+printf '%s\n' '# See "./data/input.json", https://example.org/a/b.md.' >>"$file"
+expect_rc 0 '' "$file"
+
+printf '%s\n' '# Include CL/cl.h' '# Read changelog.d/<section>/*.md' \
+  "# See scripts/*.sh scripts/?.sh scripts/<name>.sh scripts/{a,b}.sh scripts/\$name.sh" \
+  '# See <scripts/example.sh> {scripts/example.sh} scripts/example.sh?' >"$file"
+expect_rc 0 '' "$file"
+
+printf '%s\n' "echo \$NO_SUCH_VAR_SUFFIX" "# Read \$NO_SUCH_VAR" >"$file"
+expect_rc 1 "$file:2: env 'NO_SUCH_VAR' not found" "$file"
+printf '%s\n' "echo \$NO_SUCH_VAR" >>"$file"
+expect_rc 0 '' "$file"
+
+printf '%s %s\n' 'true' "# --outside \${FROM_JOB} TOOL_VAR=1" >"$file"
+printf '%s\n' '# FROM_JOB' >.github/workflows/job.yaml
+expect_rc 1 "$file:1: flag '--outside' not found
+$file:1: env 'FROM_JOB' not found
+$file:1: env 'TOOL_VAR' not found" "$file"
+printf '%s\n' 'flag: --outside # tool: example option' 'env: TOOL_VAR # tool: example setting' >"$allow"
+expect_rc 1 "$file:1: env 'FROM_JOB' not found" "$file"
+printf '%s\n' 'env:' '  FROM_JOB: value' >.github/workflows/job.yaml
+expect_rc 0 '' "$file"
+
+printf '%s\n' '#!tool --ignored' '# SPDX-''License-Identifier: --ignored' 'echo value#--ignored' >"$file"
+printf '%s\n' '# --untracked' >scripts/ci/extra.py
+expect_rc 0 ''
+expect_rc 1 "scripts/ci/extra.py:1: flag '--untracked' not found" scripts/ci/extra.py
+printf '%s\n' '# --first MISSING=1' >.github/check.yml
+git add .github/check.yml
+expect_rc 1 ".github/check.yml:1: flag '--first' not found
+.github/check.yml:1: env 'MISSING' not found"
+
+expect_rc 2 'comment-claims: usage: comment-claims.py [FILE ...]' --unknown
+printf '%s\n' 'flag: --outside #   : missing tool' >>"$allow"
+expect_rc 2 "comment-claims: $(pwd -P)/$allow:3: expected flag or env entry with tool and reason" "$file"
+
+printf 'comment claim policy tests passed\n'
