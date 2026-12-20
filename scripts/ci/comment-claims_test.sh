@@ -87,7 +87,7 @@ printf '%s\n' 'value = 0# --tight-probe' >scripts/ci/extra.py
 expect_rc 1 "scripts/ci/extra.py:1: flag '--tight-probe' not found" scripts/ci/extra.py
 printf '%s\n' 'print("value # --quoted-probe")' "print('a # B_PROBE=1')" >scripts/ci/extra.py
 expect_rc 0 '' scripts/ci/extra.py
-printf '%s\n' 'echo "a # --quoted-probe" '\''b # $Q_PROBE'\''' 'echo a\ #\ --escaped-probe' >scripts/ci/quoted.sh
+printf '%s\n' "echo \"a # --quoted-probe\" 'b # \$Q_PROBE'" 'echo a\ #\ --escaped-probe' >scripts/ci/quoted.sh
 expect_rc 0 '' scripts/ci/quoted.sh
 printf '%s\n' 'name: "a # --quoted-probe"' "other: 'it''s # --quoted-probe'" 'plain: it'\''s # --real-probe' >.github/quoted.yml
 expect_rc 1 ".github/quoted.yml:3: flag '--real-probe' not found" .github/quoted.yml
