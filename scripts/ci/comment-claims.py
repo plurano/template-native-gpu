@@ -76,6 +76,8 @@ class Lexer:
     quote: str = ""
     ansi: bool = False
     arithmetic: int = 0
+    # Open parentheses of each "$( )" entered from double quotes; the quote resumes at its closing ).
+    nested: list[int] = field(default_factory=list)
 
     def split(self, line: str) -> tuple[str, str | None, list[tuple[str, bool]]]:
         """Split code from a comment outside quotes at a word boundary; list here-documents opened."""
@@ -88,7 +90,7 @@ class Lexer:
             elif char == "\\" and (self.quote == '"' or self.ansi or not (self.quote or self.yaml)):
                 escaped = True
             elif self.quote:
-                self.quote, self.ansi = ("", False) if char == self.quote else (self.quote, self.ansi)
+                self.in_quote(line, index)
             elif char == "#" and boundary:
                 return line[:index], line[index + 1:], opened
             else:
@@ -96,6 +98,21 @@ class Lexer:
             # An escaped blank or operator joins words in shell, so only an unescaped one starts a new word.
             boundary = (char.isspace() or char in breaks) and not (self.quote or literal)
         return line, None, opened
+
+    def in_quote(self, line: str, index: int) -> None:
+        """End the quote, or enter a "$( )" command inside double quotes, which bash reads as code."""
+        if line[index] == self.quote:
+            self.quote, self.ansi = "", False
+        elif self.quote == '"' and line.startswith("$(", index) and not line.startswith("$((", index):
+            self.quote = ""
+            self.nested.append(-1)
+
+    def parenthesis(self, char: str) -> None:
+        """Count parentheses inside a quoted "$( )" and resume the double quote at its end."""
+        self.nested[-1] += 1 if char == "(" else -1
+        if self.nested[-1] < 0:
+            self.nested.pop()
+            self.quote = '"'
 
     def code(self, line: str, index: int, boundary: bool, opened: list[tuple[str, bool]]) -> None:
         """Track quotes, (( )) arithmetic and here-documents in unquoted text."""
@@ -110,6 +127,8 @@ class Lexer:
             self.arithmetic += 1
         elif line.startswith("))", index) and previous != ")" and self.arithmetic:
             self.arithmetic -= 1
+        elif self.nested and char in "()":
+            self.parenthesis(char)
         elif previous != "<" and not self.arithmetic and (match := HEREDOC.match(line, index)):
             opened.append((match[3], match[1] == "-"))
 

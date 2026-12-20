@@ -131,7 +131,10 @@ rm .github/open.yml
 
 printf '%s\n' 'cat <<EOF-END' '# --dash-word' 'EOF-END' "echo '(('; cat <<EOF" '# --data-only' 'EOF' \
   'echo "line one' '<<EOF' 'end"' "echo \$'a" "x\\'; # --in-ansi" "' # --after-ansi" >scripts/ci/lexer.sh
-expect_rc 1 "scripts/ci/lexer.sh:12: flag '--after-ansi' not found" scripts/ci/lexer.sh
+printf '%s\n' "echo \"\$(echo hi # --sub-probe" ')" # --after-sub' "echo \"\$((1 + 2)) # --arith-text\"" >>scripts/ci/lexer.sh
+expect_rc 1 "scripts/ci/lexer.sh:12: flag '--after-ansi' not found
+scripts/ci/lexer.sh:13: flag '--sub-probe' not found
+scripts/ci/lexer.sh:14: flag '--after-sub' not found" scripts/ci/lexer.sh
 
 printf '%s\n' "# Read \$CC, \${CI}, CI=1 and --x" >scripts/ci/short.sh
 expect_rc 1 "scripts/ci/short.sh:1: env 'CC' not found
