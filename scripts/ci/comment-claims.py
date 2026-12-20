@@ -19,8 +19,10 @@ ENDINGS = (
     ".sh", ".py", ".yml", ".yaml", ".json", ".toml", ".txt", ".md",
     ".c", ".h", ".cpp", ".cu", ".comp", ".build", ".patch",
 )
-# YAML opens a quoted scalar only at the start of a value; an apostrophe inside plain text is literal.
-YAML_OPENERS = frozenset(" \t:-[{,")
+# YAML opens a quoted scalar only where a value starts; a quote inside plain text is literal.
+YAML_STARTS = frozenset(":-[{,")
+# Bash starts a new word after a blank or an unquoted control operator, so a hash there opens a comment.
+SHELL_BREAKS = frozenset("|&;()<>")
 FLAG = re.compile(r"(?<![\w-])--[a-z][a-z0-9-]*(?![\w-])")
 NAME = re.compile(r"\b[A-Z][A-Z0-9_]*\b")
 ENV = re.compile(r"\$\{?([A-Z][A-Z0-9_]*)\b\}?|\b([A-Z][A-Z0-9_]*)=")
@@ -53,9 +55,18 @@ def allowed(path: Path) -> tuple[set[str], set[str]]:
     return flags, names
 
 
+def opens_quote(line: str, index: int, yaml: bool, boundary: bool) -> bool:
+    """Tell whether a quote character starts quoted text in shell or YAML."""
+    if not yaml:
+        return True
+    before = line[:index].rstrip()
+    return boundary and (not before or before[-1] in YAML_STARTS)
+
+
 def split_comment(line: str, yaml: bool) -> tuple[str, str | None]:
     """Split shell or YAML code from a comment that starts outside quotes at a word boundary."""
     quote, escaped, boundary = "", False, True
+    breaks = frozenset() if yaml else SHELL_BREAKS
     for index, char in enumerate(line):
         literal = escaped
         if escaped:
@@ -64,12 +75,12 @@ def split_comment(line: str, yaml: bool) -> tuple[str, str | None]:
             escaped = True
         elif quote:
             quote = "" if char == quote else quote
-        elif char in "'\"" and (not yaml or boundary or line[index - 1] in YAML_OPENERS):
+        elif char in "'\"" and opens_quote(line, index, yaml, boundary):
             quote = char
         elif char == "#" and boundary:
             return line[:index], line[index + 1:]
-        # An escaped blank joins words in shell, so only an unescaped one starts a new word.
-        boundary = char.isspace() and not (quote or literal)
+        # An escaped blank or operator joins words in shell, so only an unescaped one starts a new word.
+        boundary = (char.isspace() or char in breaks) and not (quote or literal)
     return line, None
 
 
