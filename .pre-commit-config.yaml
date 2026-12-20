@@ -97,8 +97,8 @@ repos:
         files: '^(\.bestpractices\.json|scripts/ci/bestpractices-claims\.py)$'
       - id: comment-claims
         name: Check flags, environment variables and paths in comments
-        entry: python3 scripts/ci/comment-claims.py
-        language: system
+        entry: python scripts/ci/comment-claims.py
+        language: python
         stages: [pre-commit, pre-push]
         files: '^(scripts|\.github)/'
         types_or: [shell, python, yaml]

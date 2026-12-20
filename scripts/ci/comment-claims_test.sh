@@ -83,8 +83,25 @@ git add .github/check.yml
 expect_rc 1 ".github/check.yml:1: flag '--first' not found
 .github/check.yml:1: env 'MISSING' not found"
 
+printf '%s\n' 'value = 0# --tight-probe' >scripts/ci/extra.py
+expect_rc 1 "scripts/ci/extra.py:1: flag '--tight-probe' not found" scripts/ci/extra.py
+printf '%s\n' 'print("value # --quoted-probe")' "print('a # B_PROBE=1')" >scripts/ci/extra.py
+expect_rc 0 '' scripts/ci/extra.py
+printf '%s\n' 'echo "a # --quoted-probe" '\''b # $Q_PROBE'\''' 'echo a\ #\ --escaped-probe' >scripts/ci/quoted.sh
+expect_rc 0 '' scripts/ci/quoted.sh
+printf '%s\n' 'name: "a # --quoted-probe"' "other: 'it''s # --quoted-probe'" 'plain: it'\''s # --real-probe' >.github/quoted.yml
+expect_rc 1 ".github/quoted.yml:3: flag '--real-probe' not found" .github/quoted.yml
+
+printf '%s\n' "# Read \$CC, \${CI}, CI=1 and --x" >scripts/ci/short.sh
+expect_rc 1 "scripts/ci/short.sh:1: env 'CC' not found
+scripts/ci/short.sh:1: env 'CI' not found
+scripts/ci/short.sh:1: env 'CI' not found
+scripts/ci/short.sh:1: flag '--x' not found" scripts/ci/short.sh
+printf '%s\n' 'flag: --x # tool: short option' 'env: CC # compiler: compiler setting' 'env: CI # runner: CI marker' >>"$allow"
+expect_rc 0 '' scripts/ci/short.sh
+
 expect_rc 2 'comment-claims: usage: comment-claims.py [FILE ...]' --unknown
 printf '%s\n' 'flag: --outside #   : missing tool' >>"$allow"
-expect_rc 2 "comment-claims: $(pwd -P)/$allow:3: expected flag or env entry with tool and reason" "$file"
+expect_rc 2 "comment-claims: $(pwd -P)/$allow:6: expected flag or env entry with tool and reason" "$file"
 
 printf 'comment claim policy tests passed\n'

@@ -5,10 +5,12 @@
 
 from __future__ import annotations
 
+import io
 import os
 import re
 import subprocess
 import sys
+import tokenize
 from pathlib import Path
 
 YAML = {".yml", ".yaml"}
@@ -17,10 +19,11 @@ ENDINGS = (
     ".sh", ".py", ".yml", ".yaml", ".json", ".toml", ".txt", ".md",
     ".c", ".h", ".cpp", ".cu", ".comp", ".build", ".patch",
 )
-COMMENT = re.compile(r"(?<!\S)#")
-FLAG = re.compile(r"(?<![\w-])--[a-z][a-z0-9-]+(?![\w-])")
-NAME = re.compile(r"\b[A-Z][A-Z0-9_]{2,}\b")
-ENV = re.compile(r"\$\{?([A-Z][A-Z0-9_]{2,})\b\}?|\b([A-Z][A-Z0-9_]{2,})=")
+# YAML opens a quoted scalar only at the start of a value; an apostrophe inside plain text is literal.
+YAML_OPENERS = frozenset(" \t:-[{,")
+FLAG = re.compile(r"(?<![\w-])--[a-z][a-z0-9-]*(?![\w-])")
+NAME = re.compile(r"\b[A-Z][A-Z0-9_]*\b")
+ENV = re.compile(r"\$\{?([A-Z][A-Z0-9_]*)\b\}?|\b([A-Z][A-Z0-9_]*)=")
 ENTRY = re.compile(r"(flag|env):\s+(\S+)\s+#\s+[^\s:][^:]*:\s+\S.*")
 
 
@@ -50,16 +53,55 @@ def allowed(path: Path) -> tuple[set[str], set[str]]:
     return flags, names
 
 
+def split_comment(line: str, yaml: bool) -> tuple[str, str | None]:
+    """Split shell or YAML code from a comment that starts outside quotes at a word boundary."""
+    quote, escaped, boundary = "", False, True
+    for index, char in enumerate(line):
+        literal = escaped
+        if escaped:
+            escaped = False
+        elif char == "\\" and (quote == '"' or not (quote or yaml)):
+            escaped = True
+        elif quote:
+            quote = "" if char == quote else quote
+        elif char in "'\"" and (not yaml or boundary or line[index - 1] in YAML_OPENERS):
+            quote = char
+        elif char == "#" and boundary:
+            return line[:index], line[index + 1:]
+        # An escaped blank joins words in shell, so only an unescaped one starts a new word.
+        boundary = char.isspace() and not (quote or literal)
+    return line, None
+
+
+def python_lines(path: Path, text: str, lines: list[str]) -> list[tuple[str, str | None]]:
+    """Use the Python tokenizer so string contents never count as comments."""
+    pairs: list[tuple[str, str | None]] = [(line, None) for line in lines]
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(text).readline):
+            if token.type == tokenize.COMMENT:
+                row, column = token.start
+                pairs[row - 1] = (pairs[row - 1][0][:column], token.string[1:])
+    except (tokenize.TokenError, SyntaxError) as err:
+        raise ValueError(f"{path}: cannot tokenize: {err}") from err
+    return pairs
+
+
 def source(path: Path) -> tuple[str, list[tuple[int, str]]]:
     """Keep the code before an inline comment so a claim cannot back itself."""
+    text = path.read_text(encoding="utf-8")
+    # Split on newline only, as the tokenizer counts rows; splitlines also breaks at form feeds.
+    lines = [line.rstrip("\r") for line in text.split("\n")]
+    if path.suffix == ".py":
+        pairs = python_lines(path, text, lines)
+    else:
+        pairs = [split_comment(line, path.suffix in YAML) for line in lines]
     code, comments = [], []
-    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+    for number, (line, (before, comment)) in enumerate(zip(lines, pairs), 1):
         if line.lstrip().startswith(("#!", "# SPDX-")):
             continue
-        parts = COMMENT.split(line, maxsplit=1)
-        code.append(parts[0])
-        if len(parts) == 2:
-            comments.append((number, parts[1]))
+        code.append(before)
+        if comment is not None:
+            comments.append((number, comment))
     return "\n".join(code), comments
 
 
