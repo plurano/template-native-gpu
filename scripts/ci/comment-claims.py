@@ -205,21 +205,36 @@ def exists(root: Path, parent: Path, token: str) -> bool:
     return False
 
 
-def check(root: Path, path: Path, flags: set[str], names: set[str]) -> int:
-    """Report each unsupported claim at its source line."""
+def check(root: Path, path: Path, known: tuple[set[str], set[str]], claimed: set[str]) -> int:
+    """Report each unsupported claim at its source line and collect the names claimed."""
     code, comments = source(path)
-    known = {"flag": flags.union(FLAG.findall(code)), "env": names.union(NAME.findall(code))}
+    found_in = {"flag": known[0].union(FLAG.findall(code)), "env": known[1].union(NAME.findall(code))}
     failures = 0
     for number, comment in comments:
         for kind, token in claims(root, comment):
             if kind == "path":
                 found = exists(root, path.parent, token)
             else:
-                found = token in known[kind]
+                found = token in found_in[kind]
+                claimed.add(token)
             if not found:
                 print(f"{path}:{number}: {kind} '{token}' not found", file=sys.stderr)
                 failures += 1
     return failures
+
+
+def tracked() -> list[str]:
+    """List tracked scripts and GitHub files; a deletion not yet staged is skipped, not an error."""
+    names = git("ls-files", "-z", "--", "scripts/", ".github/").split("\0")
+    return [name for name in names if name and Path(name).exists()]
+
+
+def stale(path: Path, entries: set[str], claimed: set[str]) -> int:
+    """Report allow-list entries no comment names, so the list cannot only grow."""
+    unused = sorted(entries - claimed)
+    for entry in unused:
+        print(f"{path}: allow-list entry '{entry}' is named by no comment", file=sys.stderr)
+    return len(unused)
 
 
 def main(args: list[str]) -> int:
@@ -228,19 +243,24 @@ def main(args: list[str]) -> int:
         if any(arg.startswith("-") for arg in args):
             raise ValueError("usage: comment-claims.py [FILE ...]")
         root = Path(git("rev-parse", "--show-toplevel").rstrip("\n")).resolve()
-        if not args:
+        whole_tree = not args
+        if whole_tree:
             os.chdir(root)
-            tracked = git("ls-files", "-z", "--", "scripts/", ".github/")
-            args = [name for name in tracked.split("\0") if name]
-        flags, names = allowed(root / ".config/comment-claims.txt")
+            args = tracked()
+        allow_list = root / ".config/comment-claims.txt"
+        flags, names = allowed(allow_list)
+        entries = flags | names
         for workflow in (root / ".github/workflows").rglob("*"):
             if workflow.suffix in YAML and workflow.is_file():
                 code, _ = source(workflow)
                 names.update(NAME.findall(code))
-        failures = 0
+        failures, claimed = 0, set()
         for path in map(Path, args):
             if path.suffix in SOURCES:
-                failures += check(root, path, flags, names)
+                failures += check(root, path, (flags, names), claimed)
+        # Only a whole-tree run sees every comment, so only it can call an entry unused.
+        if whole_tree:
+            failures += stale(allow_list.relative_to(root), entries, claimed)
         return int(failures > 0)
     except (OSError, ValueError, subprocess.SubprocessError) as err:
         print(f"comment-claims: {err}", file=sys.stderr)

@@ -76,6 +76,12 @@ expect_rc 0 '' "$file"
 
 printf '%s\n' '#!tool --ignored' '# SPDX-''License-Identifier: --ignored' 'echo value#--ignored' >"$file"
 printf '%s\n' '# --untracked' >scripts/ci/extra.py
+expect_rc 1 ".config/comment-claims.txt: allow-list entry '--outside' is named by no comment
+.config/comment-claims.txt: allow-list entry 'TOOL_VAR' is named by no comment"
+printf '%s\n' '# Run --outside with TOOL_VAR=1' >>"$file"
+touch scripts/ci/gone.sh
+git add scripts/ci/gone.sh
+rm scripts/ci/gone.sh
 expect_rc 0 ''
 expect_rc 1 "scripts/ci/extra.py:1: flag '--untracked' not found" scripts/ci/extra.py
 printf '%s\n' '# --first MISSING=1' >.github/check.yml
