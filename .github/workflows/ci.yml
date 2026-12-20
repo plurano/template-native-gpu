@@ -1,6 +1,6 @@
 # Primary CI: build + test the minimal seed and the full-gpu-matrix example
 # across a small OS matrix, plus format/lint gates. Production builds use the
-# -ENOSYS stubs; Linux lint lanes separately parse the vendor-toolchain units.
+# -ENOSYS stubs; Linux lint lanes separately parse the vendor-toolchain units and the FFmpeg Vulkan filter.
 
 name: ci
 on:
@@ -37,8 +37,8 @@ jobs:
   build-test:
     name: build + test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # Archive steps cap at 15 + 5 + 10 minutes; the other steps take about 1 minute.
-    timeout-minutes: 45
+    # Archive steps cap at 15 + 5 + 10 minutes, FFmpeg steps at 5 + 5 + 5 + 10 + 30; the others take about 1 minute.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -105,18 +105,77 @@ jobs:
           CXX=clang++ meson setup --werror build-sycl-archive examples/full-gpu-matrix/core \
             -Dtidy_sycl=true "-Dtidy_sycl_include=$sycl_headers"
           meson compile -C build-sycl-archive -j 2
+      - name: Check out FFmpeg for the Vulkan filter lane (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: FFmpeg/FFmpeg
+          ref: 239f2c733de417201d7ad3b3b8b0d9b63285b2b1 # n8.1.1
+          path: build-ffmpeg/source
+          persist-credentials: false
+      - name: Install FFmpeg lane dependencies (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: |
+          sudo apt-get install -y --no-install-recommends \
+            libvulkan-dev libshaderc-dev mesa-vulkan-drivers nasm clang-tools-21
+      # WHY: the FFmpeg lane installs libproject into its own prefix and leaves the build dir untouched.
+      - name: Build and install libproject for FFmpeg (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: |
+          meson setup --werror build-ffmpeg/libproject --prefix "$GITHUB_WORKSPACE/build-ffmpeg/prefix" --libdir lib
+          meson compile -C build-ffmpeg/libproject
+          meson install -C build-ffmpeg/libproject
+      - name: Patch stack matches generate.sh (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        env:
+          FFMPEG_REPO: ${{ github.workspace }}/build-ffmpeg/source
+          WORKTREE: ${{ github.workspace }}/build-ffmpeg/generate
+          BASE_TAG: 239f2c733de417201d7ad3b3b8b0d9b63285b2b1
+        run: |
+          bash ffmpeg-patches/generate.sh
+          patch_status="$(git status --porcelain -- ffmpeg-patches/)"
+          if [ -n "$patch_status" ]; then
+            printf '%s\n' "$patch_status"
+            git diff -- ffmpeg-patches/
+            exit 1
+          fi
+      - name: Replay and build FFmpeg patches (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 30
+        env:
+          FFMPEG_REPO: ${{ github.workspace }}/build-ffmpeg/source
+          WORKTREE: ${{ github.workspace }}/build-ffmpeg/tree
+          COMPILE_DB: ${{ github.workspace }}/build-ffmpeg/compile_commands.json
+          PKG_CONFIG_PATH: ${{ github.workspace }}/build-ffmpeg/prefix/lib/pkgconfig
+          LD_LIBRARY_PATH: ${{ github.workspace }}/build-ffmpeg/prefix/lib
+          INTERCEPT_BUILD: intercept-build-21
+          BASE_TAG: 239f2c733de417201d7ad3b3b8b0d9b63285b2b1
+          KEEP_WORKTREE: "1"
+          DISABLE_AUTODETECT: "1"
+          # Mesa software Vulkan device; the runner has no GPU.
+          VULKAN_DEVICE: llvmpipe
+          JOBS: "4"
+        run: |
+          git -C "$FFMPEG_REPO" config user.name "PROJECT CI"
+          git -C "$FFMPEG_REPO" config user.email "ci@example.com"
+          bash ffmpeg-patches/test/build-and-run.sh
       - name: clang-tidy and translation-unit coverage (Linux)
         if: runner.os == 'Linux'
         env:
           # Praetor engine commit whose clang-tidy coverage gate this job runs.
           PRAETOR_REF: e82a23c15e20d5f361fe06ce2cc7becd849d1b4b
         run: |
+          python3 scripts/ci/clang-tidy/ffmpeg-db.py build-ffmpeg/compile_commands.json
           python3 -m venv "$RUNNER_TEMP/clang-tidy"
           "$RUNNER_TEMP/clang-tidy/bin/python" -m pip install \
             --require-hashes -r scripts/ci/clang-tidy/requirements.txt
           export PATH="$RUNNER_TEMP/clang-tidy/bin:$PATH"
           clang-tidy --version
-          python3 scripts/ci/clang-tidy/run.py build build-gpu
+          python3 scripts/ci/clang-tidy/run.py build build-gpu build-ffmpeg
           GOBIN="$RUNNER_TEMP/bin" go install "github.com/cordanaLLM/praetor/cmd/standardsctl@$PRAETOR_REF"
           "$RUNNER_TEMP/bin/standardsctl" ci tidy-coverage --dir=.
       - name: clang-tidy archive GPU lanes (Linux)
