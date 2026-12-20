@@ -29,8 +29,8 @@ NAME = re.compile(r"\b[A-Z][A-Z0-9_]*\b")
 ENV = re.compile(r"\$\{?([A-Z][A-Z0-9_]*)\b\}?|\b([A-Z][A-Z0-9_]*)=")
 # A block scalar header such as "run: |", "- key: >-" or "- |"; its deeper lines are data, not YAML comments.
 BLOCK = re.compile(r"(\s*(?:-\s+)?)(?:([\w.-]+):\s+)?[|>][-+0-9]*")
-# A here-document starts at an unquoted << (not <<<) and ends at a line holding only its delimiter.
-HEREDOC = re.compile(r"(?<!<)<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
+# A here-document starts at an unquoted << (not <<<) and ends at a line holding only its delimiter word.
+HEREDOC = re.compile(r"<<(-?)\s*(['\"]?)\\?([^\s'\"<>|&;()]+)\2")
 ENTRY = re.compile(r"(flag|env):\s+(\S+)\s+#\s+[^\s:][^:]*:\s+\S.*")
 
 
@@ -68,28 +68,50 @@ def opens_quote(line: str, index: int, yaml: bool, boundary: bool) -> bool:
     return boundary and (not before or before[-1] in YAML_STARTS)
 
 
-def split_comment(line: str, yaml: bool, quote: str = "") -> tuple[str, str | None, str]:
-    """Split code from a comment outside quotes at a word boundary; return the quote still open."""
-    escaped, boundary, ansi = False, True, False
-    breaks = frozenset() if yaml else SHELL_BREAKS
-    for index, char in enumerate(line):
-        literal = escaped
-        if escaped:
-            escaped = False
-        elif char == "\\" and (quote == '"' or ansi or not (quote or yaml)):
-            escaped = True
-        elif quote:
-            quote = "" if char == quote else quote
-            ansi = ansi and bool(quote)
-        elif char in "'\"" and opens_quote(line, index, yaml, boundary):
-            quote = char
+@dataclass
+class Lexer:
+    """Quote and arithmetic state of shell or YAML text, carried from line to line."""
+
+    yaml: bool
+    quote: str = ""
+    ansi: bool = False
+    arithmetic: int = 0
+
+    def split(self, line: str) -> tuple[str, str | None, list[tuple[str, bool]]]:
+        """Split code from a comment outside quotes at a word boundary; list here-documents opened."""
+        escaped, boundary, opened = False, True, []
+        breaks = frozenset() if self.yaml else SHELL_BREAKS
+        for index, char in enumerate(line):
+            literal = escaped
+            if escaped:
+                escaped = False
+            elif char == "\\" and (self.quote == '"' or self.ansi or not (self.quote or self.yaml)):
+                escaped = True
+            elif self.quote:
+                self.quote, self.ansi = ("", False) if char == self.quote else (self.quote, self.ansi)
+            elif char == "#" and boundary:
+                return line[:index], line[index + 1:], opened
+            else:
+                self.code(line, index, boundary, opened)
+            # An escaped blank or operator joins words in shell, so only an unescaped one starts a new word.
+            boundary = (char.isspace() or char in breaks) and not (self.quote or literal)
+        return line, None, opened
+
+    def code(self, line: str, index: int, boundary: bool, opened: list[tuple[str, bool]]) -> None:
+        """Track quotes, (( )) arithmetic and here-documents in unquoted text."""
+        char, previous = line[index], line[index - 1 : index]
+        if char in "'\"" and opens_quote(line, index, self.yaml, boundary):
+            self.quote = char
             # Bash $'...' text takes backslash escapes, so \' there does not end it.
-            ansi = not yaml and char == "'" and line[index - 1 : index] == "$"
-        elif char == "#" and boundary:
-            return line[:index], line[index + 1:], ""
-        # An escaped blank or operator joins words in shell, so only an unescaped one starts a new word.
-        boundary = (char.isspace() or char in breaks) and not (quote or literal)
-    return line, None, quote
+            self.ansi = not self.yaml and char == "'" and previous == "$"
+        elif self.yaml:
+            return
+        elif line.startswith("((", index) and previous != "(":
+            self.arithmetic += 1
+        elif line.startswith("))", index) and previous != ")" and self.arithmetic:
+            self.arithmetic -= 1
+        elif previous != "<" and not self.arithmetic and (match := HEREDOC.match(line, index)):
+            opened.append((match[3], match[1] == "-"))
 
 
 def python_lines(path: Path, text: str, lines: list[str]) -> list[tuple[str, str | None]]:
@@ -105,23 +127,11 @@ def python_lines(path: Path, text: str, lines: list[str]) -> list[tuple[str, str
     return pairs
 
 
-def heredocs(before: str) -> list[tuple[str, bool]]:
-    """List here-documents a code line opens; a << inside quotes or (( )) arithmetic opens none."""
-    found = []
-    for match in HEREDOC.finditer(before):
-        head = before[: match.start()]
-        # The added hash is a comment only when the text before it ends outside quotes.
-        unquoted = split_comment(head + " #", yaml=False)[1] == ""
-        if unquoted and head.count("((") <= head.count("))"):
-            found.append((match[3], match[1] == "-"))
-    return found
-
-
 @dataclass
 class Shell:
-    """Shell reading state across lines: an open quote, open here-documents and a block margin."""
+    """Shell reading state across lines: lexer state, open here-documents and a block margin."""
 
-    quote: str = ""
+    lexer: Lexer = field(default_factory=lambda: Lexer(yaml=False))
     pending: list[tuple[str, bool]] = field(default_factory=list)
     margin: int | None = None
 
@@ -133,8 +143,7 @@ class Shell:
             if (text.lstrip("\t") if strip_tabs else text) == delimiter:
                 self.pending.pop(0)
             return line, None
-        before, comment, self.quote = split_comment(line, False, self.quote)
-        self.pending = heredocs(before)
+        before, comment, self.pending = self.lexer.split(line)
         return before, comment
 
     def close(self, path: Path) -> None:
@@ -154,7 +163,7 @@ def shell_lines(path: Path, lines: list[str]) -> list[tuple[str, str | None]]:
 def yaml_lines(path: Path, lines: list[str]) -> list[tuple[str, str | None]]:
     """Read block scalars as data, except a run block, which is read as shell."""
     pairs: list[tuple[str, str | None]] = []
-    indent, quote, shell = -1, "", None
+    indent, lexer, shell = -1, Lexer(yaml=True), None
     for line in lines:
         depth = len(line) - len(line.lstrip())
         if indent >= 0 and (not line.strip() or depth > indent):
@@ -164,7 +173,7 @@ def yaml_lines(path: Path, lines: list[str]) -> list[tuple[str, str | None]]:
             continue
         if shell:
             shell.close(path)
-        before, comment, quote = split_comment(line, True, quote)
+        before, comment, _ = lexer.split(line)
         block = BLOCK.fullmatch(before.rstrip())
         # A keyed block ends at its key column, a bare "- |" item at its dash column.
         indent = (len(block[1]) if block[2] else len(block[1]) - len(block[1].lstrip())) if block else -1
