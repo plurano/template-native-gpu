@@ -94,7 +94,7 @@ printf '%s\n' 'later: foo "bar # --plain-probe' >>.github/quoted.yml
 expect_rc 1 ".github/quoted.yml:3: flag '--real-probe' not found
 .github/quoted.yml:4: flag '--plain-probe' not found" .github/quoted.yml
 printf '%s\n' 'text: >' '  # --folded-text' 'steps:' '  - run: |' '      true;# --run-probe' \
-  '      echo "# --run-string"' '    name: x # --after-block' >.github/block.yml
+  '      echo "# --run-string"' "    name: it's # --after-block" >.github/block.yml
 expect_rc 1 ".github/block.yml:5: flag '--run-probe' not found
 .github/block.yml:7: flag '--after-block' not found" .github/block.yml
 printf '%s\n' 'true;# --semicolon-probe' 'true&&# --and-probe' 'echo a\;#--escaped-probe' >scripts/ci/operator.sh
@@ -104,6 +104,13 @@ scripts/ci/operator.sh:2: flag '--and-probe' not found" scripts/ci/operator.sh
 printf '%s\n' "cat <<'EOF' >out.txt; echo \$((1 << 2))" '# --heredoc-text' 'EOF' '# --after-heredoc' \
   'cat <<-END' $'\t# --tab-heredoc-text' $'\tEND' >scripts/ci/heredoc.sh
 expect_rc 1 "scripts/ci/heredoc.sh:4: flag '--after-heredoc' not found" scripts/ci/heredoc.sh
+
+printf '%s\n' "x=\$((1 << n))" '# --after-shift' 'echo "<<EOF"' '# --after-quoted' >scripts/ci/shift.sh
+expect_rc 1 "scripts/ci/shift.sh:2: flag '--after-shift' not found
+scripts/ci/shift.sh:4: flag '--after-quoted' not found" scripts/ci/shift.sh
+printf '%s\n' 'cat <<EOF' '# --open-heredoc' >scripts/ci/open.sh
+expect_rc 2 "comment-claims: scripts/ci/open.sh: here-document 'EOF' never ends" scripts/ci/open.sh
+rm scripts/ci/open.sh
 
 printf '%s\n' "# Read \$CC, \${CI}, CI=1 and --x" >scripts/ci/short.sh
 expect_rc 1 "scripts/ci/short.sh:1: env 'CC' not found

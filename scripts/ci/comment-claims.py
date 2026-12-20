@@ -27,7 +27,7 @@ FLAG = re.compile(r"(?<![\w-])--[a-z][a-z0-9-]*(?![\w-])")
 NAME = re.compile(r"\b[A-Z][A-Z0-9_]*\b")
 ENV = re.compile(r"\$\{?([A-Z][A-Z0-9_]*)\b\}?|\b([A-Z][A-Z0-9_]*)=")
 # A block scalar header such as "run: |" or "- key: >-"; its deeper lines are data, not YAML comments.
-BLOCK = re.compile(r"(\s*)(?:-\s+)?([\w.-]+):\s+[|>][-+0-9]*")
+BLOCK = re.compile(r"(\s*(?:-\s+)?)([\w.-]+):\s+[|>][-+0-9]*")
 # A here-document starts at an unquoted << (not <<<) and ends at a line holding only its delimiter.
 HEREDOC = re.compile(r"(?<!<)<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
 ENTRY = re.compile(r"(flag|env):\s+(\S+)\s+#\s+[^\s:][^:]*:\s+\S.*")
@@ -101,7 +101,19 @@ def python_lines(path: Path, text: str, lines: list[str]) -> list[tuple[str, str
     return pairs
 
 
-def shell_lines(lines: list[str]) -> list[tuple[str, str | None]]:
+def heredocs(before: str) -> list[tuple[str, bool]]:
+    """List here-documents a code line opens; a << inside quotes or (( )) arithmetic opens none."""
+    found = []
+    for match in HEREDOC.finditer(before):
+        head = before[: match.start()]
+        # The added hash is a comment only when the text before it ends outside quotes.
+        unquoted = split_comment(head + " #", yaml=False)[1] == ""
+        if unquoted and head.count("((") <= head.count("))"):
+            found.append((match[3], match[1] == "-"))
+    return found
+
+
+def shell_lines(path: Path, lines: list[str]) -> list[tuple[str, str | None]]:
     """Keep here-document bodies as text, so a line there that starts with a hash is no comment."""
     pairs: list[tuple[str, str | None]] = []
     pending: list[tuple[str, bool]] = []
@@ -113,8 +125,10 @@ def shell_lines(lines: list[str]) -> list[tuple[str, str | None]]:
             pairs.append((line, None))
             continue
         before, comment = split_comment(line, yaml=False)
-        pending = [(match[3], match[1] == "-") for match in HEREDOC.finditer(before)]
+        pending = heredocs(before)
         pairs.append((before, comment))
+    if pending:
+        raise ValueError(f"{path}: here-document '{pending[0][0]}' never ends")
     return pairs
 
 
@@ -142,7 +156,7 @@ def source(path: Path) -> tuple[str, list[tuple[int, str]]]:
     if path.suffix == ".py":
         pairs = python_lines(path, text, lines)
     elif path.suffix == ".sh":
-        pairs = shell_lines(lines)
+        pairs = shell_lines(path, lines)
     else:
         pairs = yaml_lines(lines)
     code, comments = [], []
@@ -210,7 +224,7 @@ def main(args: list[str]) -> int:
     try:
         if any(arg.startswith("-") for arg in args):
             raise ValueError("usage: comment-claims.py [FILE ...]")
-        root = Path(git("rev-parse", "--show-toplevel").rstrip("\n"))
+        root = Path(git("rev-parse", "--show-toplevel").rstrip("\n")).resolve()
         if not args:
             os.chdir(root)
             tracked = git("ls-files", "-z", "--", "scripts/", ".github/")
