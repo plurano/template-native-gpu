@@ -69,18 +69,21 @@ def opens_quote(line: str, index: int, yaml: bool, boundary: bool) -> bool:
 
 def split_comment(line: str, yaml: bool) -> tuple[str, str | None]:
     """Split shell or YAML code from a comment that starts outside quotes at a word boundary."""
-    quote, escaped, boundary = "", False, True
+    quote, escaped, boundary, ansi = "", False, True, False
     breaks = frozenset() if yaml else SHELL_BREAKS
     for index, char in enumerate(line):
         literal = escaped
         if escaped:
             escaped = False
-        elif char == "\\" and (quote == '"' or not (quote or yaml)):
+        elif char == "\\" and (quote == '"' or ansi or not (quote or yaml)):
             escaped = True
         elif quote:
             quote = "" if char == quote else quote
+            ansi = ansi and bool(quote)
         elif char in "'\"" and opens_quote(line, index, yaml, boundary):
             quote = char
+            # Bash $'...' text takes backslash escapes, so \' there does not end it.
+            ansi = not yaml and char == "'" and line[index - 1 : index] == "$"
         elif char == "#" and boundary:
             return line[:index], line[index + 1:]
         # An escaped blank or operator joins words in shell, so only an unescaped one starts a new word.

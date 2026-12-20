@@ -97,6 +97,8 @@ printf '%s\n' 'text: >' '  # --folded-text' 'steps:' '  - run: |' '      true;# 
   '      echo "# --run-string"' "    name: it's # --after-block" >.github/block.yml
 expect_rc 1 ".github/block.yml:5: flag '--run-probe' not found
 .github/block.yml:7: flag '--after-block' not found" .github/block.yml
+printf '%s\n' "echo \$'a\\'' # --ansi-probe" "echo \$'b # --ansi-text'" >scripts/ci/ansi.sh
+expect_rc 1 "scripts/ci/ansi.sh:1: flag '--ansi-probe' not found" scripts/ci/ansi.sh
 printf '%s\n' 'true;# --semicolon-probe' 'true&&# --and-probe' 'echo a\;#--escaped-probe' >scripts/ci/operator.sh
 expect_rc 1 "scripts/ci/operator.sh:1: flag '--semicolon-probe' not found
 scripts/ci/operator.sh:2: flag '--and-probe' not found" scripts/ci/operator.sh
