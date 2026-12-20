@@ -26,6 +26,8 @@ SHELL_BREAKS = frozenset("|&;()<>")
 FLAG = re.compile(r"(?<![\w-])--[a-z][a-z0-9-]*(?![\w-])")
 NAME = re.compile(r"\b[A-Z][A-Z0-9_]*\b")
 ENV = re.compile(r"\$\{?([A-Z][A-Z0-9_]*)\b\}?|\b([A-Z][A-Z0-9_]*)=")
+# A here-document starts at an unquoted << (not <<<) and ends at a line holding only its delimiter.
+HEREDOC = re.compile(r"(?<!<)<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
 ENTRY = re.compile(r"(flag|env):\s+(\S+)\s+#\s+[^\s:][^:]*:\s+\S.*")
 
 
@@ -97,6 +99,23 @@ def python_lines(path: Path, text: str, lines: list[str]) -> list[tuple[str, str
     return pairs
 
 
+def shell_lines(lines: list[str]) -> list[tuple[str, str | None]]:
+    """Keep here-document bodies as text, so a line there that starts with a hash is no comment."""
+    pairs: list[tuple[str, str | None]] = []
+    pending: list[tuple[str, bool]] = []
+    for line in lines:
+        if pending:
+            delimiter, strip_tabs = pending[0]
+            if (line.lstrip("\t") if strip_tabs else line) == delimiter:
+                pending.pop(0)
+            pairs.append((line, None))
+            continue
+        before, comment = split_comment(line, yaml=False)
+        pending = [(match[3], match[1] == "-") for match in HEREDOC.finditer(before)]
+        pairs.append((before, comment))
+    return pairs
+
+
 def source(path: Path) -> tuple[str, list[tuple[int, str]]]:
     """Keep the code before an inline comment so a claim cannot back itself."""
     text = path.read_text(encoding="utf-8")
@@ -104,8 +123,10 @@ def source(path: Path) -> tuple[str, list[tuple[int, str]]]:
     lines = [line.rstrip("\r") for line in text.split("\n")]
     if path.suffix == ".py":
         pairs = python_lines(path, text, lines)
+    elif path.suffix == ".sh":
+        pairs = shell_lines(lines)
     else:
-        pairs = [split_comment(line, path.suffix in YAML) for line in lines]
+        pairs = [split_comment(line, yaml=True) for line in lines]
     code, comments = [], []
     for number, (line, (before, comment)) in enumerate(zip(lines, pairs), 1):
         if line.lstrip().startswith(("#!", "# SPDX-")):

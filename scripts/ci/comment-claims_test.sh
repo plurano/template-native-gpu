@@ -97,6 +97,10 @@ printf '%s\n' 'true;# --semicolon-probe' 'true&&# --and-probe' 'echo a\;#--escap
 expect_rc 1 "scripts/ci/operator.sh:1: flag '--semicolon-probe' not found
 scripts/ci/operator.sh:2: flag '--and-probe' not found" scripts/ci/operator.sh
 
+printf '%s\n' "cat <<'EOF' >out.txt; echo \$((1 << 2))" '# --heredoc-text' 'EOF' '# --after-heredoc' \
+  'cat <<-END' $'\t# --tab-heredoc-text' $'\tEND' >scripts/ci/heredoc.sh
+expect_rc 1 "scripts/ci/heredoc.sh:4: flag '--after-heredoc' not found" scripts/ci/heredoc.sh
+
 printf '%s\n' "# Read \$CC, \${CI}, CI=1 and --x" >scripts/ci/short.sh
 expect_rc 1 "scripts/ci/short.sh:1: env 'CC' not found
 scripts/ci/short.sh:1: env 'CI' not found
