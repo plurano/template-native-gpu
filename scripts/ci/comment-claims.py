@@ -26,6 +26,8 @@ SHELL_BREAKS = frozenset("|&;()<>")
 FLAG = re.compile(r"(?<![\w-])--[a-z][a-z0-9-]*(?![\w-])")
 NAME = re.compile(r"\b[A-Z][A-Z0-9_]*\b")
 ENV = re.compile(r"\$\{?([A-Z][A-Z0-9_]*)\b\}?|\b([A-Z][A-Z0-9_]*)=")
+# A block scalar header such as "run: |" or "- key: >-"; its deeper lines are data, not YAML comments.
+BLOCK = re.compile(r"(\s*)(?:-\s+)?([\w.-]+):\s+[|>][-+0-9]*")
 # A here-document starts at an unquoted << (not <<<) and ends at a line holding only its delimiter.
 HEREDOC = re.compile(r"(?<!<)<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
 ENTRY = re.compile(r"(flag|env):\s+(\S+)\s+#\s+[^\s:][^:]*:\s+\S.*")
@@ -116,6 +118,22 @@ def shell_lines(lines: list[str]) -> list[tuple[str, str | None]]:
     return pairs
 
 
+def yaml_lines(lines: list[str]) -> list[tuple[str, str | None]]:
+    """Read block scalars as data, except a run block, whose shell comments follow shell rules."""
+    pairs: list[tuple[str, str | None]] = []
+    indent, shell = -1, False
+    for line in lines:
+        depth = len(line) - len(line.lstrip())
+        if indent >= 0 and (not line.strip() or depth > indent):
+            pairs.append(split_comment(line, yaml=False) if shell else (line, None))
+            continue
+        before, comment = split_comment(line, yaml=True)
+        block = BLOCK.fullmatch(before.rstrip())
+        indent, shell = (len(block[1]), block[2] == "run") if block else (-1, False)
+        pairs.append((before, comment))
+    return pairs
+
+
 def source(path: Path) -> tuple[str, list[tuple[int, str]]]:
     """Keep the code before an inline comment so a claim cannot back itself."""
     text = path.read_text(encoding="utf-8")
@@ -126,7 +144,7 @@ def source(path: Path) -> tuple[str, list[tuple[int, str]]]:
     elif path.suffix == ".sh":
         pairs = shell_lines(lines)
     else:
-        pairs = [split_comment(line, yaml=True) for line in lines]
+        pairs = yaml_lines(lines)
     code, comments = [], []
     for number, (line, (before, comment)) in enumerate(zip(lines, pairs), 1):
         if line.lstrip().startswith(("#!", "# SPDX-")):
