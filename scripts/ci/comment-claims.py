@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 import tokenize
+from dataclasses import dataclass, field
 from pathlib import Path
 
 YAML = {".yml", ".yaml"}
@@ -26,8 +27,8 @@ SHELL_BREAKS = frozenset("|&;()<>")
 FLAG = re.compile(r"(?<![\w-])--[a-z][a-z0-9-]*(?![\w-])")
 NAME = re.compile(r"\b[A-Z][A-Z0-9_]*\b")
 ENV = re.compile(r"\$\{?([A-Z][A-Z0-9_]*)\b\}?|\b([A-Z][A-Z0-9_]*)=")
-# A block scalar header such as "run: |" or "- key: >-"; its deeper lines are data, not YAML comments.
-BLOCK = re.compile(r"(\s*(?:-\s+)?)([\w.-]+):\s+[|>][-+0-9]*")
+# A block scalar header such as "run: |", "- key: >-" or "- |"; its deeper lines are data, not YAML comments.
+BLOCK = re.compile(r"(\s*(?:-\s+)?)(?:([\w.-]+):\s+)?[|>][-+0-9]*")
 # A here-document starts at an unquoted << (not <<<) and ends at a line holding only its delimiter.
 HEREDOC = re.compile(r"(?<!<)<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
 ENTRY = re.compile(r"(flag|env):\s+(\S+)\s+#\s+[^\s:][^:]*:\s+\S.*")
@@ -67,9 +68,9 @@ def opens_quote(line: str, index: int, yaml: bool, boundary: bool) -> bool:
     return boundary and (not before or before[-1] in YAML_STARTS)
 
 
-def split_comment(line: str, yaml: bool) -> tuple[str, str | None]:
-    """Split shell or YAML code from a comment that starts outside quotes at a word boundary."""
-    quote, escaped, boundary, ansi = "", False, True, False
+def split_comment(line: str, yaml: bool, quote: str = "") -> tuple[str, str | None, str]:
+    """Split code from a comment outside quotes at a word boundary; return the quote still open."""
+    escaped, boundary, ansi = False, True, False
     breaks = frozenset() if yaml else SHELL_BREAKS
     for index, char in enumerate(line):
         literal = escaped
@@ -85,10 +86,10 @@ def split_comment(line: str, yaml: bool) -> tuple[str, str | None]:
             # Bash $'...' text takes backslash escapes, so \' there does not end it.
             ansi = not yaml and char == "'" and line[index - 1 : index] == "$"
         elif char == "#" and boundary:
-            return line[:index], line[index + 1:]
+            return line[:index], line[index + 1:], ""
         # An escaped blank or operator joins words in shell, so only an unescaped one starts a new word.
         boundary = (char.isspace() or char in breaks) and not (quote or literal)
-    return line, None
+    return line, None, quote
 
 
 def python_lines(path: Path, text: str, lines: list[str]) -> list[tuple[str, str | None]]:
@@ -116,38 +117,61 @@ def heredocs(before: str) -> list[tuple[str, bool]]:
     return found
 
 
+@dataclass
+class Shell:
+    """Shell reading state across lines: an open quote, open here-documents and a block margin."""
+
+    quote: str = ""
+    pending: list[tuple[str, bool]] = field(default_factory=list)
+    margin: int | None = None
+
+    def read(self, line: str) -> tuple[str, str | None]:
+        """Keep here-document bodies and multi-line strings as text, not comments."""
+        if self.pending:
+            delimiter, strip_tabs = self.pending[0]
+            text = line[self.margin or 0 :]
+            if (text.lstrip("\t") if strip_tabs else text) == delimiter:
+                self.pending.pop(0)
+            return line, None
+        before, comment, self.quote = split_comment(line, False, self.quote)
+        self.pending = heredocs(before)
+        return before, comment
+
+    def close(self, path: Path) -> None:
+        """Refuse a here-document that never ends, as it would hide every later comment."""
+        if self.pending:
+            raise ValueError(f"{path}: here-document '{self.pending[0][0]}' never ends")
+
+
 def shell_lines(path: Path, lines: list[str]) -> list[tuple[str, str | None]]:
-    """Keep here-document bodies as text, so a line there that starts with a hash is no comment."""
-    pairs: list[tuple[str, str | None]] = []
-    pending: list[tuple[str, bool]] = []
-    for line in lines:
-        if pending:
-            delimiter, strip_tabs = pending[0]
-            if (line.lstrip("\t") if strip_tabs else line) == delimiter:
-                pending.pop(0)
-            pairs.append((line, None))
-            continue
-        before, comment = split_comment(line, yaml=False)
-        pending = heredocs(before)
-        pairs.append((before, comment))
-    if pending:
-        raise ValueError(f"{path}: here-document '{pending[0][0]}' never ends")
+    """Read a shell file line by line with its state carried across lines."""
+    shell = Shell()
+    pairs = [shell.read(line) for line in lines]
+    shell.close(path)
     return pairs
 
 
-def yaml_lines(lines: list[str]) -> list[tuple[str, str | None]]:
-    """Read block scalars as data, except a run block, whose shell comments follow shell rules."""
+def yaml_lines(path: Path, lines: list[str]) -> list[tuple[str, str | None]]:
+    """Read block scalars as data, except a run block, which is read as shell."""
     pairs: list[tuple[str, str | None]] = []
-    indent, shell = -1, False
+    indent, quote, shell = -1, "", None
     for line in lines:
         depth = len(line) - len(line.lstrip())
         if indent >= 0 and (not line.strip() or depth > indent):
-            pairs.append(split_comment(line, yaml=False) if shell else (line, None))
+            if shell and shell.margin is None and line.strip():
+                shell.margin = depth
+            pairs.append(shell.read(line) if shell else (line, None))
             continue
-        before, comment = split_comment(line, yaml=True)
+        if shell:
+            shell.close(path)
+        before, comment, quote = split_comment(line, True, quote)
         block = BLOCK.fullmatch(before.rstrip())
-        indent, shell = (len(block[1]), block[2] == "run") if block else (-1, False)
+        # A keyed block ends at its key column, a bare "- |" item at its dash column.
+        indent = (len(block[1]) if block[2] else len(block[1]) - len(block[1].lstrip())) if block else -1
+        shell = Shell() if block and block[2] == "run" else None
         pairs.append((before, comment))
+    if shell:
+        shell.close(path)
     return pairs
 
 
@@ -161,7 +185,7 @@ def source(path: Path) -> tuple[str, list[tuple[int, str]]]:
     elif path.suffix == ".sh":
         pairs = shell_lines(path, lines)
     else:
-        pairs = yaml_lines(lines)
+        pairs = yaml_lines(path, lines)
     code, comments = [], []
     for number, (line, (before, comment)) in enumerate(zip(lines, pairs), 1):
         if line.lstrip().startswith(("#!", "# SPDX-")):

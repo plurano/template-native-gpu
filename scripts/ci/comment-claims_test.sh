@@ -120,6 +120,15 @@ printf '%s\n' 'cat <<EOF' '# --open-heredoc' >scripts/ci/open.sh
 expect_rc 2 "comment-claims: scripts/ci/open.sh: here-document 'EOF' never ends" scripts/ci/open.sh
 rm scripts/ci/open.sh
 
+printf '%s\n' 'echo "line one' '# --multi-string text' 'end"' '# --after-multi' >scripts/ci/multi.sh
+expect_rc 1 "scripts/ci/multi.sh:4: flag '--after-multi' not found" scripts/ci/multi.sh
+printf '%s\n' 'k: "multi' '  # --yml-multi"' 'seq:' '  - |' '    # --seq-block' 'jobs:' '  - run: |' \
+  '      cat <<EOF' '      # --yheredoc' '      EOF' '      true # --after-yheredoc' >.github/multi.yml
+expect_rc 1 ".github/multi.yml:11: flag '--after-yheredoc' not found" .github/multi.yml
+printf '%s\n' 'steps:' '  - run: |' '      cat <<EOF' '      # --open' 'next: x' >.github/open.yml
+expect_rc 2 "comment-claims: .github/open.yml: here-document 'EOF' never ends" .github/open.yml
+rm .github/open.yml
+
 printf '%s\n' "# Read \$CC, \${CI}, CI=1 and --x" >scripts/ci/short.sh
 expect_rc 1 "scripts/ci/short.sh:1: env 'CC' not found
 scripts/ci/short.sh:1: env 'CI' not found
