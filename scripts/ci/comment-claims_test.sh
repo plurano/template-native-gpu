@@ -103,9 +103,11 @@ printf '%s\n' "doubled: 'it''s # --doubled-text'" '"script": |' '  a # --quoted-
   >.github/keys.yml
 expect_rc 1 ".github/keys.yml:5: flag '--quoted-run' not found" .github/keys.yml
 printf '%s\n' 'name: foo, "bar # --comma-probe' 'flow: [a, "b # --flow-text"]' 'map: {k: v, w: "x # --map-text"}' \
-  'multi: [a,' '  "b # --multi-flow-text"]' 'after: x, y # --after-flow' >.github/comma.yml
+  'multi: [a,' '  "b # --multi-flow-text"]' 'after: x, y # --after-flow' 'nest: [a,[b,"c # --nest-text"],{d: "e # --brace-text"}]' \
+  'open: a[ b' 'quoted: echo "{"' 'later: foo, "bar # --stray-probe' >.github/comma.yml
 expect_rc 1 ".github/comma.yml:1: flag '--comma-probe' not found
-.github/comma.yml:6: flag '--after-flow' not found" .github/comma.yml
+.github/comma.yml:6: flag '--after-flow' not found
+.github/comma.yml:10: flag '--stray-probe' not found" .github/comma.yml
 printf '%s\n' 'text: >' '  # --folded-text' 'steps:' '  - run: |' '      true;# --run-probe' \
   '      echo "# --run-string"' "    name: it's # --after-block" >.github/block.yml
 expect_rc 1 ".github/block.yml:5: flag '--run-probe' not found

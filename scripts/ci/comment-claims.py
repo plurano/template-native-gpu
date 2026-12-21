@@ -62,13 +62,16 @@ def allowed(path: Path) -> tuple[set[str], set[str]]:
     return flags, names
 
 
-def opens_quote(line: str, index: int, yaml: bool, boundary: bool, flow: int = 0) -> bool:
-    """Tell whether a quote character starts quoted text in shell or YAML."""
+def starts_value(line: str, index: int, yaml: bool, boundary: bool, flow: int = 0) -> bool:
+    """Tell whether a quote, or in YAML a [ or {, at index starts a value rather than sitting in plain text."""
     if not yaml:
         return True
     before = line[:index].rstrip()
-    # A comma separates values only inside a [ ] or { } flow collection; in block text it is plain scalar text.
-    return boundary and (not before or before[-1] in YAML_STARTS or (flow > 0 and before[-1] == ","))
+    # Inside a [ ] or { } flow collection a value may follow [, { or a comma with no blank;
+    # in block text a comma is plain scalar text.
+    if flow > 0 and before and before[-1] in "[{,":
+        return True
+    return boundary and (not before or before[-1] in YAML_STARTS)
 
 
 @dataclass
@@ -124,12 +127,12 @@ class Lexer:
     def code(self, line: str, index: int, boundary: bool, opened: list[tuple[str, bool]]) -> None:
         """Track quotes, (( )) arithmetic and here-documents in unquoted text."""
         char, previous = line[index], line[index - 1 : index]
-        if char in "'\"" and opens_quote(line, index, self.yaml, boundary, self.flow):
+        if char in "'\"" and starts_value(line, index, self.yaml, boundary, self.flow):
             self.quote = char
             # Bash $'...' text takes backslash escapes, so \' there does not end it.
             self.ansi = not self.yaml and char == "'" and previous == "$"
         elif self.yaml:
-            if char in "[{":
+            if char in "[{" and starts_value(line, index, True, boundary, self.flow):
                 self.flow += 1
             elif char in "]}" and self.flow:
                 self.flow -= 1
