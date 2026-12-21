@@ -28,7 +28,7 @@ FLAG = re.compile(r"(?<![\w-])--[a-z][a-z0-9-]*(?![\w-])")
 NAME = re.compile(r"\b[A-Z][A-Z0-9_]*\b")
 ENV = re.compile(r"\$\{?([A-Z][A-Z0-9_]*)\b\}?|\b([A-Z][A-Z0-9_]*)=")
 # A block scalar header such as "run: |", "- key: >-" or "- |"; its deeper lines are data, not YAML comments.
-BLOCK = re.compile(r"(\s*(?:-\s+)?)(?:([\w.-]+):\s+)?[|>][-+0-9]*")
+BLOCK = re.compile(r"(\s*(?:-\s+)?)(?:(['\"]?)([\w.-]+)\2:\s+)?[|>][-+0-9]*")
 # A here-document starts at an unquoted << (not <<<) and ends at a line holding only its delimiter word.
 HEREDOC = re.compile(r"<<(-?)\s*(['\"]?)\\?([^\s'\"<>|&;()]+)\2")
 ENTRY = re.compile(r"(flag|env):\s+(\S+)\s+#\s+[^\s:][^:]*:\s+\S.*")
@@ -89,6 +89,8 @@ class Lexer:
                 escaped = False
             elif char == "\\" and (self.quote == '"' or self.ansi or not (self.quote or self.yaml)):
                 escaped = True
+            elif self.yaml and self.quote == "'" and line.startswith("''", index):
+                escaped = True  # YAML writes a quote inside single-quoted text as ''.
             elif self.quote:
                 self.in_quote(line, index)
             elif char == "#" and boundary:
@@ -195,8 +197,8 @@ def yaml_lines(path: Path, lines: list[str]) -> list[tuple[str, str | None]]:
         before, comment, _ = lexer.split(line)
         block = BLOCK.fullmatch(before.rstrip())
         # A keyed block ends at its key column, a bare "- |" item at its dash column.
-        indent = (len(block[1]) if block[2] else len(block[1]) - len(block[1].lstrip())) if block else -1
-        shell = Shell() if block and block[2] == "run" else None
+        indent = (len(block[1]) if block[3] else len(block[1]) - len(block[1].lstrip())) if block else -1
+        shell = Shell() if block and block[3] == "run" else None
         pairs.append((before, comment))
     if shell:
         shell.close(path)

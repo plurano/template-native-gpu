@@ -99,6 +99,9 @@ printf '%s\n' 'name: "a # --quoted-probe"' "other: 'it''s # --quoted-probe'" 'pl
 printf '%s\n' 'later: foo "bar # --plain-probe' "subst: \"\$(echo # --yaml-literal)\"" >>.github/quoted.yml
 expect_rc 1 ".github/quoted.yml:3: flag '--real-probe' not found
 .github/quoted.yml:4: flag '--plain-probe' not found" .github/quoted.yml
+printf '%s\n' "doubled: 'it''s # --doubled-text'" '"script": |' '  a # --quoted-key-text' "'run': |" '  true # --quoted-run' \
+  >.github/keys.yml
+expect_rc 1 ".github/keys.yml:5: flag '--quoted-run' not found" .github/keys.yml
 printf '%s\n' 'text: >' '  # --folded-text' 'steps:' '  - run: |' '      true;# --run-probe' \
   '      echo "# --run-string"' "    name: it's # --after-block" >.github/block.yml
 expect_rc 1 ".github/block.yml:5: flag '--run-probe' not found
