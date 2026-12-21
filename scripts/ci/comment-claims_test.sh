@@ -121,6 +121,9 @@ printf '%s\n' 'cat <<"E\qF"' '# --kept-text' 'E\qF' 'cat <<"A\"B"' '# --escaped-
 expect_rc 1 "scripts/ci/kept.sh:7: flag '--after-kept' not found" scripts/ci/kept.sh
 printf '%s\n' "cat <<''" '# --empty-text' '' '# --after-empty' >scripts/ci/empty.sh
 expect_rc 1 "scripts/ci/empty.sh:4: flag '--after-empty' not found" scripts/ci/empty.sh
+printf '%s\n' "cat <<''" '# --eof-text' >scripts/ci/eof.sh
+expect_rc 2 "comment-claims: scripts/ci/eof.sh: here-document '' never ends" scripts/ci/eof.sh
+rm scripts/ci/eof.sh
 
 printf '%s\n' "x=\$((1 << n))" '# --after-shift' 'echo "<<EOF"' '# --after-quoted' >scripts/ci/shift.sh
 expect_rc 1 "scripts/ci/shift.sh:2: flag '--after-shift' not found

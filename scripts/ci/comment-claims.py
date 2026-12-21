@@ -225,7 +225,8 @@ def source(path: Path) -> tuple[str, list[tuple[int, str]]]:
     """Keep the code before an inline comment so a claim cannot back itself."""
     text = path.read_text(encoding="utf-8")
     # Split on newline only, as the tokenizer counts rows; splitlines also breaks at form feeds.
-    lines = [line.rstrip("\r") for line in text.split("\n")]
+    # The final newline ends the last line and opens none, so an empty here-document delimiter cannot match after it.
+    lines = [line.rstrip("\r") for line in text.removesuffix("\n").split("\n")]
     if path.suffix == ".py":
         pairs = python_lines(path, text, lines)
     elif path.suffix == ".sh":
