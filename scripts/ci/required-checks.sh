@@ -4,14 +4,15 @@
 # Reads check runs as JSON lines ({"name","status","conclusion","app","summary","title","id"}) on stdin.
 # Only the newest run per name and app counts (largest id): a re-run in a new check suite leaves the
 # old run listed. A group with any run lacking a numeric id is judged whole.
-# Every run must have completed with success. A run may be skipped only when
-# its name is in ALLOWED_SKIPS: jobs a change detector in the same run decided
-# are not affected. Every name in REQUIRED must be present, so a workflow that
-# never started cannot pass by absence. SELF names the aggregator's own check.
+# Every run must complete. Only the exceptions below can pass without success.
+# ALLOWED_SKIPS names jobs a change detector found unaffected.
+# REQUIRED prevents missing workflows from passing. SELF names the aggregator's own check.
 # RELEASE_HEAD_SKIPS: release-please--*, HEAD_REPO=BASE_REPO (nonempty), Bot author; off on push.
 # BUDGET_SKIP_NAME/_APP/_TEXT (all nonempty or off): that run's skip passes only when its summary matches the regex.
-# STANDIN_NEUTRAL_NAME/_APP/_TITLE (all nonempty or off): that run's neutral passes only with exactly that title and
-# STANDIN_STATUS naming a booked stand-in approval of this head: review-standin-<pr>-<first 9 of REF>-<8 agent chars>.
+# Both stand-in rules require STANDIN_NEUTRAL_NAME/_APP and STANDIN_STATUS approving this 40-hex REF.
+# Approval format: review-standin-<pr>-<first 9 of REF>-<8 agent chars>.
+# STANDIN_NEUTRAL_TITLE allows only an exact neutral title match. Empty disables this rule.
+# STANDIN_SKIP_TITLE allows only an exact skip title match on same-repo renovate/ Bot PRs. Empty disables this rule.
 # Trust: whoever can write commit statuses can mint that status, the same people who can push to the repository.
 #
 # Usage:
@@ -30,12 +31,16 @@ if [[ -z "${REQUIRED:-}" || -z "${SELF:-}" ]]; then
 fi
 
 release_head_skips=''
-if [[ "${HEAD_REF:-}" == release-please--* && -n "${HEAD_REPO:-}" && "${HEAD_REPO:-}" == "${BASE_REPO:-}" && "${HEAD_AUTHOR_TYPE:-}" == Bot ]]; then
-  release_head_skips="${RELEASE_HEAD_SKIPS:-}"
+standin_skip_title=''
+if [[ -n "${HEAD_REPO:-}" && "${HEAD_REPO:-}" == "${BASE_REPO:-}" && "${HEAD_AUTHOR_TYPE:-}" == Bot ]]; then
+  case "${HEAD_REF:-}" in
+    release-please--*) release_head_skips="${RELEASE_HEAD_SKIPS:-}" ;;
+    renovate/*) standin_skip_title="${STANDIN_SKIP_TITLE:-}" ;;
+  esac
 fi
 
 standin_on=''
-if [[ -n "${STANDIN_NEUTRAL_NAME:-}" && -n "${STANDIN_NEUTRAL_APP:-}" && -n "${STANDIN_NEUTRAL_TITLE:-}" &&
+if [[ -n "${STANDIN_NEUTRAL_NAME:-}" && -n "${STANDIN_NEUTRAL_APP:-}" &&
   "${REF:-}" =~ ^[0-9a-f]{40}$ && "${STANDIN_STATUS:-}" =~ ^review-standin-[1-9][0-9]*-${REF:0:9}-[A-Za-z0-9_-]{8}([[:space:]]|$) ]]; then
   standin_on=1
 fi
@@ -50,12 +55,13 @@ findings="$(jq -rs --arg required "$REQUIRED" --arg allowed "${ALLOWED_SKIPS:-}"
   --arg budget_name "${BUDGET_SKIP_NAME:-}" --arg budget_app "${BUDGET_SKIP_APP:-}" \
   --arg budget_text "${BUDGET_SKIP_TEXT:-}" --arg standin_on "$standin_on" \
   --arg standin_name "${STANDIN_NEUTRAL_NAME:-}" --arg standin_app "${STANDIN_NEUTRAL_APP:-}" \
-  --arg standin_title "${STANDIN_NEUTRAL_TITLE:-}" '
+  --arg standin_title "${STANDIN_NEUTRAL_TITLE:-}" --arg standin_skip_title "$standin_skip_title" '
   def names($s): $s | split("\n") | map(select(length > 0));
   def budget_skip: $budget_on == "1" and .name == $budget_name and .app == $budget_app
     and ((.summary // "") | test($budget_text));
-  def standin_neutral: $standin_on == "1" and .name == $standin_name and .app == $standin_app
-    and .conclusion == "neutral" and .title == $standin_title;
+  def standin_approved: $standin_on == "1" and .name == $standin_name and .app == $standin_app
+    and ((.conclusion == "neutral" and $standin_title != "" and .title == $standin_title)
+      or (.conclusion == "skipped" and $standin_skip_title != "" and .title == $standin_skip_title));
   def newest: group_by([.name, .app])
     | map(if all(.[]; (.id | type) == "number") then [max_by(.id)] else . end) | add // [];
   names($required) as $req | (names($allowed) + names($release_skips)) as $skip
@@ -64,7 +70,7 @@ findings="$(jq -rs --arg required "$REQUIRED" --arg allowed "${ALLOWED_SKIPS:-}"
       | select(.status != "completed"
           or (.conclusion != "success"
               and ((.conclusion == "skipped" and ((.name | IN($skip[])) or budget_skip)) | not)
-              and (standin_neutral | not)))
+              and (standin_approved | not)))
       | "required-checks: \(.name): \(.status)/\(.conclusion // "none")" ]
   + [ $req[] | . as $n
       | select([$runs[] | select(.name == $n)] | length == 0)
