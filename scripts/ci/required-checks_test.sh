@@ -209,15 +209,29 @@ if [[ $json_status -eq 0 ]]; then
   exit 1
 fi
 
-# A rate-limited CodeRabbit neutral passes only with the workflow's title and a stand-in status naming this head.
-workflow_value() { sed -n "s/^ *$1: //p" "$workflow"; }
-standin_name="$(workflow_value STANDIN_NEUTRAL_NAME)" standin_app="$(workflow_value STANDIN_NEUTRAL_APP)"
+# Keep keys until duplicate detection because command substitution strips trailing empty values.
+workflow_value() {
+  local lines quote="${2-}"
+  lines="$(sed -n "/^ *$1:/p" "$workflow")" || return 1
+  if [[ "$lines" == *$'\n'* ]]; then
+    printf 'FAIL workflow duplicate %s in %s\n' "$1" "$workflow" >&2
+    return 1
+  fi
+  printf '%s\n' "$lines" | sed -n "s/^ *$1: $quote\\(.*\\)$quote\$/\\1/p"
+}
+standin_name="$(workflow_value STANDIN_NEUTRAL_NAME)"
+standin_app="$(workflow_value STANDIN_NEUTRAL_APP)"
 standin_title="$(workflow_value STANDIN_NEUTRAL_TITLE)"
+skip_title="$(workflow_value STANDIN_SKIP_TITLE "'")"
 if [[ "$standin_name" != CodeRabbit || "$standin_app" != coderabbitai || "$standin_title" != 'Review rate limited' ]]; then
   printf 'FAIL workflow STANDIN_NEUTRAL_*: got %q %q %q\n' "$standin_name" "$standin_app" "$standin_title" >&2
   exit 1
 fi
-readonly standin_name standin_app standin_title
+if [[ "$skip_title" != 'Review skipped: bot user not eligible for review' ]]; then
+  printf 'FAIL workflow STANDIN_SKIP_TITLE: got %q\n' "$skip_title" >&2
+  exit 1
+fi
+readonly standin_name standin_app standin_title skip_title
 readonly head_ref=9f0360609512984f3ecc8e284fed16bae4fc18c3
 readonly standin_ok="review-standin-98-${head_ref:0:9}-a4bcfe14 evidence sha256:0123"
 
@@ -269,7 +283,51 @@ expect_standin 'CodeRabbit failure titled rate limited' fail 'CodeRabbit: comple
 expect_standin 'CodeRabbit skipped titled rate limited' fail 'CodeRabbit: completed/skipped' "$standin_ok" \
   "$base$(titled_run CodeRabbit coderabbitai skipped 'Review rate limited')"
 expect_standin 'rule off by empty title' fail "$neutral_needle" "$standin_ok" "$base$limited" ''
+expect_standin 'empty title matching an empty rule' fail "$neutral_needle" "$standin_ok" \
+  "$base$(titled_run CodeRabbit coderabbitai neutral '')" ''
+expect_standin 'stand-in agent id with a tail' fail "$neutral_needle" "review-standin-98-${head_ref:0:9}-a4bcfe14x" "$base$limited"
+expect_standin 'stand-in with a longer ref' fail "$neutral_needle" "$standin_ok" "$base$limited" "$standin_title" "${head_ref}0"
 expect_standin 'other failure next to a rate-limited neutral' fail 'build: completed/failure' "$standin_ok" \
   "$(ok lint)$(titled_run build github-actions failure x)$limited"
+
+(
+  export STANDIN_NEUTRAL_NAME="$standin_name" STANDIN_NEUTRAL_APP="$standin_app" STANDIN_NEUTRAL_TITLE="$standin_title"
+  export STANDIN_SKIP_TITLE="$skip_title" REF="$head_ref" STANDIN_STATUS="$standin_ok"
+  renovate=(renovate/x o/r o/r CodeRabbit Bot)
+  bot_skip="$(titled_run CodeRabbit coderabbitai skipped "$skip_title")"
+  skipped="$base$bot_skip"
+  needle='CodeRabbit: completed/skipped'
+
+  expect_pass 'approved Renovate skip' "$skipped" '' "${renovate[@]}"
+  STANDIN_STATUS='' expect_failure 'Renovate without approval' "$needle" "$skipped" '' "${renovate[@]}"
+  STANDIN_STATUS="review-standin-98-012345678-a4bcfe14" expect_failure 'Renovate approval of another head' "$needle" "$skipped" '' "${renovate[@]}"
+  REF="${head_ref:0:9}" expect_failure 'short Renovate SHA' "$needle" "$skipped" '' "${renovate[@]}"
+  REF="${head_ref:0:39}z" expect_failure 'non-hex Renovate SHA' "$needle" "$skipped" '' "${renovate[@]}"
+  expect_failure 'other bot branch' "$needle" "$skipped" '' feat/x o/r o/r CodeRabbit Bot
+  expect_failure 'prefixed Renovate branch' "$needle" "$skipped" '' xrenovate/x o/r o/r CodeRabbit Bot
+  expect_failure 'Renovate without slash' "$needle" "$skipped" '' renovate o/r o/r CodeRabbit Bot
+  expect_failure 'Renovate fork' "$needle" "$skipped" '' renovate/x fork/r o/r CodeRabbit Bot
+  expect_failure 'Renovate empty repos' "$needle" "$skipped" '' renovate/x '' '' CodeRabbit Bot
+  expect_failure 'Renovate User' "$needle" "$skipped" '' renovate/x o/r o/r CodeRabbit User
+  expect_failure 'Renovate lowercase bot' "$needle" "$skipped" '' renovate/x o/r o/r CodeRabbit bot
+  expect_failure 'push with approval' "$needle" "$skipped" '' '' '' o/r CodeRabbit ''
+  expect_failure 'unfinished Renovate skip' 'CodeRabbit: in_progress/skipped' "$base${bot_skip/completed/in_progress}" '' "${renovate[@]}"
+  expect_failure 'other skip title' "$needle" "$base$(titled_run CodeRabbit coderabbitai skipped "$skip_title.")" '' "${renovate[@]}"
+  expect_failure 'null skip title' "$needle" "$base"'{"name":"CodeRabbit","app":"coderabbitai","status":"completed","conclusion":"skipped","title":null}' '' "${renovate[@]}"
+  expect_failure 'other skip app' "$needle" "$base$(titled_run CodeRabbit github-actions skipped "$skip_title")" '' "${renovate[@]}"
+  expect_failure 'other skip name' 'extra: completed/skipped' "$base$(titled_run extra coderabbitai skipped "$skip_title")" '' "${renovate[@]}"
+  for conclusion in failure cancelled neutral; do
+    expect_failure "bot title on $conclusion" "CodeRabbit: completed/$conclusion" \
+      "$base$(titled_run CodeRabbit coderabbitai "$conclusion" "$skip_title")" '' "${renovate[@]}"
+  done
+  STANDIN_SKIP_TITLE='' expect_failure 'disabled skip title' "$needle" "$skipped" '' "${renovate[@]}"
+  STANDIN_SKIP_TITLE='' expect_failure 'matching empty skip title' "$needle" "$base$(titled_run CodeRabbit coderabbitai skipped '')" '' "${renovate[@]}"
+  STANDIN_NEUTRAL_NAME='' expect_failure 'matching empty check name' ': completed/skipped' "$base$(titled_run '' coderabbitai skipped "$skip_title")" '' "${renovate[@]}"
+  STANDIN_NEUTRAL_APP='' expect_failure 'matching empty app' "$needle" "$base$(titled_run CodeRabbit '' skipped "$skip_title")" '' "${renovate[@]}"
+  STANDIN_NEUTRAL_TITLE='' expect_pass 'skip independent of neutral title' "$skipped" '' "${renovate[@]}"
+  STANDIN_STATUS='' expect_pass 'release skip without approval' "$skipped" '' "$release_ref" o/r o/r CodeRabbit Bot
+  expect_pass 'approved rate-limited Renovate neutral' "$base$limited" '' "${renovate[@]}"
+  STANDIN_STATUS='' expect_failure 'unapproved rate-limited Renovate neutral' "$neutral_needle" "$base$limited" '' "${renovate[@]}"
+)
 
 printf 'required-checks policy tests passed\n'
