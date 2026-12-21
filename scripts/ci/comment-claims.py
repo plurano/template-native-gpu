@@ -143,7 +143,8 @@ def heredoc_word(line: str, start: int) -> str:
     word, index = [], start
     while index < len(line) and (part := WORD_PART.match(line, index)):
         if part[2] is not None:
-            word.append(re.sub(r"\\(.)", r"\1", part[2]))
+            # Inside double quotes bash drops a backslash only before ", \, $ and a backtick.
+            word.append(re.sub(r"\\([\"\\$`])", r"\1", part[2]))
         else:
             word.append(part[1] or part[3] or part[4] or "")
         index = part.end()
