@@ -121,6 +121,7 @@ fi
 readonly budget_regex
 readonly budget_summary="Sorry @someone, you've used your own review budget of 250,000 diff characters for the last 7 days."
 readonly limit_summary='Sourcery has reached its review limit for now, so it did not review this pull request.'
+readonly lines_summary="Sorry @someone, Sourcery didn't review this pull request. You've used all 10,000 of your free open source reviewed lines for this month."
 
 # run_budget TEXT RUNS [NAME [APP]]: judge RUNS with the budget skip set to TEXT, NAME and APP (default the workflow's).
 run_budget() {
@@ -176,6 +177,17 @@ expect_budget 'Sourcery failure with review limit text' fail 'Sourcery review: c
   "$base$(app_run "$budget_name" "$budget_app" failure "$limit_summary")"
 expect_budget 'Sourcery neutral with review limit text' fail 'Sourcery review: completed/neutral' "$budget_regex" \
   "$base$(app_run "$budget_name" "$budget_app" neutral "$limit_summary")"
+expect_budget 'monthly free lines skip' pass '' "$budget_regex" "$base$(app_run "$budget_name" "$budget_app" skipped "$lines_summary")"
+expect_budget 'monthly free lines text from another app' fail 'Sourcery review: completed/skipped' "$budget_regex" \
+  "$base$(app_run "$budget_name" github-actions skipped "$lines_summary")"
+expect_budget 'monthly free lines text on another check' fail 'extra: completed/skipped' "$budget_regex" \
+  "$base$(app_run extra "$budget_app" skipped "$lines_summary")"
+expect_budget 'free lines for this week' fail 'Sourcery review: completed/skipped' "$budget_regex" \
+  "$base$(app_run "$budget_name" "$budget_app" skipped "${lines_summary/this month/this week}")"
+expect_budget 'Sourcery failure with monthly free lines text' fail 'Sourcery review: completed/failure' "$budget_regex" \
+  "$base$(app_run "$budget_name" "$budget_app" failure "$lines_summary")"
+expect_budget 'Sourcery neutral with monthly free lines text' fail 'Sourcery review: completed/neutral' "$budget_regex" \
+  "$base$(app_run "$budget_name" "$budget_app" neutral "$lines_summary")"
 # An empty name or app must switch the path off even for a run that carries that empty value.
 expect_budget 'budget skip switched off by empty name' fail ': completed/skipped' "$budget_regex" \
   "$base$(app_run '' "$budget_app" skipped "$budget_summary")" ''
