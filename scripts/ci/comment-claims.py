@@ -134,12 +134,12 @@ class Lexer:
         elif self.nested and char in "()":
             self.parenthesis(char)
         elif previous != "<" and not self.arithmetic and (match := HEREDOC.match(line, index)):
-            if delimiter := heredoc_word(line, match.end()):
+            if (delimiter := heredoc_word(line, match.end())) is not None:
                 opened.append((delimiter, match[1] == "-"))
 
 
-def heredoc_word(line: str, start: int) -> str:
-    """Read the delimiter as one shell word with its quotes removed, as bash does; '' when none follows."""
+def heredoc_word(line: str, start: int) -> str | None:
+    """Read the delimiter as one shell word with its quotes removed, as bash does; None when none follows."""
     word, index = [], start
     while index < len(line) and (part := WORD_PART.match(line, index)):
         if part[2] is not None:
@@ -148,7 +148,7 @@ def heredoc_word(line: str, start: int) -> str:
         else:
             word.append(part[1] or part[3] or part[4] or "")
         index = part.end()
-    return "".join(word)
+    return "".join(word) if index > start else None
 
 
 def python_lines(path: Path, text: str, lines: list[str]) -> list[tuple[str, str | None]]:
