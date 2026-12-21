@@ -121,6 +121,7 @@ fi
 readonly budget_regex
 readonly budget_summary="Sorry @someone, you've used your own review budget of 250,000 diff characters for the last 7 days."
 readonly limit_summary='Sourcery has reached its review limit for now, so it did not review this pull request.'
+readonly lines_summary="Sorry @someone, Sourcery didn't review this pull request. You've used all 10,000 of your free open source reviewed lines for this month."
 
 # run_budget TEXT RUNS [NAME [APP]]: judge RUNS with the budget skip set to TEXT, NAME and APP (default the workflow's).
 run_budget() {
@@ -176,6 +177,17 @@ expect_budget 'Sourcery failure with review limit text' fail 'Sourcery review: c
   "$base$(app_run "$budget_name" "$budget_app" failure "$limit_summary")"
 expect_budget 'Sourcery neutral with review limit text' fail 'Sourcery review: completed/neutral' "$budget_regex" \
   "$base$(app_run "$budget_name" "$budget_app" neutral "$limit_summary")"
+expect_budget 'monthly free lines skip' pass '' "$budget_regex" "$base$(app_run "$budget_name" "$budget_app" skipped "$lines_summary")"
+expect_budget 'monthly free lines text from another app' fail 'Sourcery review: completed/skipped' "$budget_regex" \
+  "$base$(app_run "$budget_name" github-actions skipped "$lines_summary")"
+expect_budget 'monthly free lines text on another check' fail 'extra: completed/skipped' "$budget_regex" \
+  "$base$(app_run extra "$budget_app" skipped "$lines_summary")"
+expect_budget 'free lines for this week' fail 'Sourcery review: completed/skipped' "$budget_regex" \
+  "$base$(app_run "$budget_name" "$budget_app" skipped "${lines_summary/this month/this week}")"
+expect_budget 'Sourcery failure with monthly free lines text' fail 'Sourcery review: completed/failure' "$budget_regex" \
+  "$base$(app_run "$budget_name" "$budget_app" failure "$lines_summary")"
+expect_budget 'Sourcery neutral with monthly free lines text' fail 'Sourcery review: completed/neutral' "$budget_regex" \
+  "$base$(app_run "$budget_name" "$budget_app" neutral "$lines_summary")"
 # An empty name or app must switch the path off even for a run that carries that empty value.
 expect_budget 'budget skip switched off by empty name' fail ': completed/skipped' "$budget_regex" \
   "$base$(app_run '' "$budget_app" skipped "$budget_summary")" ''
@@ -196,5 +208,68 @@ if [[ $json_status -eq 0 ]]; then
   printf 'FAIL malformed input: expected failure\n' >&2
   exit 1
 fi
+
+# A rate-limited CodeRabbit neutral passes only with the workflow's title and a stand-in status naming this head.
+workflow_value() { sed -n "s/^ *$1: //p" "$workflow"; }
+standin_name="$(workflow_value STANDIN_NEUTRAL_NAME)" standin_app="$(workflow_value STANDIN_NEUTRAL_APP)"
+standin_title="$(workflow_value STANDIN_NEUTRAL_TITLE)"
+if [[ "$standin_name" != CodeRabbit || "$standin_app" != coderabbitai || "$standin_title" != 'Review rate limited' ]]; then
+  printf 'FAIL workflow STANDIN_NEUTRAL_*: got %q %q %q\n' "$standin_name" "$standin_app" "$standin_title" >&2
+  exit 1
+fi
+readonly standin_name standin_app standin_title
+readonly head_ref=9f0360609512984f3ecc8e284fed16bae4fc18c3
+readonly standin_ok="review-standin-98-${head_ref:0:9}-a4bcfe14 evidence sha256:0123"
+
+# run_standin STATUS RUNS [TITLE] [REF]: judge RUNS with the stand-in neutral rule on.
+run_standin() {
+  printf '%s\n' "$2" | REQUIRED="$required" ALLOWED_SKIPS='' SELF=agg STANDIN_NEUTRAL_NAME="$standin_name" \
+    STANDIN_NEUTRAL_APP="$standin_app" STANDIN_NEUTRAL_TITLE="${3-$standin_title}" REF="${4-$head_ref}" \
+    STANDIN_STATUS="$1" "$judge"
+}
+
+# expect_standin LABEL pass|fail NEEDLE STATUS RUNS [TITLE] [REF]: judge with the stand-in rule; a fail must print NEEDLE.
+expect_standin() {
+  local label="$1" want="$2" needle="$3" output status=0
+  shift 3
+  set +e
+  output="$(run_standin "$@" 2>&1)"
+  status=$?
+  set -e
+  if [[ $want == pass && $status -ne 0 ]] || [[ $want == fail && ($status -eq 0 || "$output" != *"$needle"*) ]]; then
+    printf 'FAIL %s: expected %s with %q, got status %d:\n%s\n' "$label" "$want" "$needle" "$status" "$output" >&2
+    exit 1
+  fi
+}
+
+# titled_run NAME APP CONCLUSION TITLE: one completed check run as a JSON line with an output title.
+titled_run() {
+  jq -cn --arg n "$1" --arg a "$2" --arg c "$3" --arg t "$4" '{name: $n, status: "completed", conclusion: $c, app: $a, title: $t}'
+}
+
+limited="$(titled_run CodeRabbit coderabbitai neutral 'Review rate limited')"
+readonly limited neutral_needle='CodeRabbit: completed/neutral'
+expect_standin 'rate-limited neutral with stand-in' pass '' "$standin_ok" "$base$limited"
+expect_standin 'rate-limited neutral, status names only the row' pass '' "review-standin-98-${head_ref:0:9}-a4bcfe14" "$base$limited"
+expect_standin 'rate-limited neutral without stand-in' fail "$neutral_needle" '' "$base$limited"
+expect_standin 'stand-in of another head' fail "$neutral_needle" "review-standin-98-0123456789-a4bcfe14" "$base$limited"
+expect_standin 'stand-in row without agent' fail "$neutral_needle" "review-standin-98-${head_ref:0:9}" "$base$limited"
+expect_standin 'stand-in text not at the start' fail "$neutral_needle" "see review-standin-98-${head_ref:0:9}-a4bcfe14" "$base$limited"
+expect_standin 'stand-in with a short ref' fail "$neutral_needle" "$standin_ok" "$base$limited" "$standin_title" "${head_ref:0:9}"
+expect_standin 'other neutral title' fail "$neutral_needle" "$standin_ok" \
+  "$base$(titled_run CodeRabbit coderabbitai neutral 'Review failed')"
+expect_standin 'neutral without title' fail "$neutral_needle" "$standin_ok" \
+  "$base"'{"name":"CodeRabbit","status":"completed","conclusion":"neutral","app":"coderabbitai"}'
+expect_standin 'rate-limited neutral from another app' fail "$neutral_needle" "$standin_ok" \
+  "$base$(titled_run CodeRabbit github-actions neutral 'Review rate limited')"
+expect_standin 'rate-limited neutral on another check' fail 'extra: completed/neutral' "$standin_ok" \
+  "$base$(titled_run extra coderabbitai neutral 'Review rate limited')"
+expect_standin 'CodeRabbit failure titled rate limited' fail 'CodeRabbit: completed/failure' "$standin_ok" \
+  "$base$(titled_run CodeRabbit coderabbitai failure 'Review rate limited')"
+expect_standin 'CodeRabbit skipped titled rate limited' fail 'CodeRabbit: completed/skipped' "$standin_ok" \
+  "$base$(titled_run CodeRabbit coderabbitai skipped 'Review rate limited')"
+expect_standin 'rule off by empty title' fail "$neutral_needle" "$standin_ok" "$base$limited" ''
+expect_standin 'other failure next to a rate-limited neutral' fail 'build: completed/failure' "$standin_ok" \
+  "$(ok lint)$(titled_run build github-actions failure x)$limited"
 
 printf 'required-checks policy tests passed\n'
