@@ -95,6 +95,15 @@ repos:
         language: python
         pass_filenames: false
         files: '^(\.bestpractices\.json|scripts/ci/bestpractices-claims\.py)$'
+      - id: comment-claims
+        name: Check flags, environment variables and paths in comments
+        entry: python scripts/ci/comment-claims.py
+        language: python
+        # The hook reads the work tree, which matches a commit but not a pushed ref; CI checks each push.
+        stages: [pre-commit]
+        # A claim can break when the path or variable it names changes elsewhere, so check the whole tree.
+        always_run: true
+        pass_filenames: false
 
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.0

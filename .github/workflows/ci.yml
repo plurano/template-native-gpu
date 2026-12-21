@@ -220,6 +220,8 @@ jobs:
         run: bash scripts/ci/apt-install_test.sh
       - name: Best-practices claim check refuses its planted cases
         run: bash scripts/ci/bestpractices-claims_test.sh
+      - name: Comment claim check refuses its planted cases
+        run: bash scripts/ci/comment-claims_test.sh
       # fetch-depth 0 above brings the tags the release claims are read against.
       - name: Best-practices release claims agree with the tags (.bestpractices.json)
         run: python3 scripts/ci/bestpractices-claims.py
