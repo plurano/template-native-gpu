@@ -30,7 +30,9 @@ ENV = re.compile(r"\$\{?([A-Z][A-Z0-9_]*)\b\}?|\b([A-Z][A-Z0-9_]*)=")
 # A block scalar header such as "run: |", "- key: >-" or "- |"; its deeper lines are data, not YAML comments.
 BLOCK = re.compile(r"(\s*(?:-\s+)?)(?:(['\"]?)([\w.-]+)\2:\s+)?[|>][-+0-9]*")
 # A here-document starts at an unquoted << (not <<<) and ends at a line holding only its delimiter word.
-HEREDOC = re.compile(r"<<(-?)\s*(['\"]?)\\?([^\s'\"<>|&;()]+)\2")
+HEREDOC = re.compile(r"<<(-?)[ \t]*")
+# One piece of a shell word: single-quoted, double-quoted, backslash-escaped or plain text.
+WORD_PART = re.compile(r"'([^']*)'|\"((?:[^\"\\]|\\.)*)\"|\\(.)|([^\s'\"\\<>|&;()]+)")
 ENTRY = re.compile(r"(flag|env):\s+(\S+)\s+#\s+[^\s:][^:]*:\s+\S.*")
 
 
@@ -132,7 +134,20 @@ class Lexer:
         elif self.nested and char in "()":
             self.parenthesis(char)
         elif previous != "<" and not self.arithmetic and (match := HEREDOC.match(line, index)):
-            opened.append((match[3], match[1] == "-"))
+            if delimiter := heredoc_word(line, match.end()):
+                opened.append((delimiter, match[1] == "-"))
+
+
+def heredoc_word(line: str, start: int) -> str:
+    """Read the delimiter as one shell word with its quotes removed, as bash does; '' when none follows."""
+    word, index = [], start
+    while index < len(line) and (part := WORD_PART.match(line, index)):
+        if part[2] is not None:
+            word.append(re.sub(r"\\(.)", r"\1", part[2]))
+        else:
+            word.append(part[1] or part[3] or part[4] or "")
+        index = part.end()
+    return "".join(word)
 
 
 def python_lines(path: Path, text: str, lines: list[str]) -> list[tuple[str, str | None]]:

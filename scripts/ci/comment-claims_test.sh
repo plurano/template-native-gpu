@@ -115,6 +115,8 @@ scripts/ci/operator.sh:2: flag '--and-probe' not found" scripts/ci/operator.sh
 printf '%s\n' "cat <<'EOF' >out.txt; echo \$((1 << 2))" '# --heredoc-text' 'EOF' '# --after-heredoc' \
   'cat <<-END' $'\t# --tab-heredoc-text' $'\tEND' >scripts/ci/heredoc.sh
 expect_rc 1 "scripts/ci/heredoc.sh:4: flag '--after-heredoc' not found" scripts/ci/heredoc.sh
+printf '%s\n' 'cat <<E"OF"' '# --split-text' 'EOF' '# --after-split' >scripts/ci/split.sh
+expect_rc 1 "scripts/ci/split.sh:4: flag '--after-split' not found" scripts/ci/split.sh
 
 printf '%s\n' "x=\$((1 << n))" '# --after-shift' 'echo "<<EOF"' '# --after-quoted' >scripts/ci/shift.sh
 expect_rc 1 "scripts/ci/shift.sh:2: flag '--after-shift' not found
