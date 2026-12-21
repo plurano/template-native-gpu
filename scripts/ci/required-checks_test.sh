@@ -283,6 +283,10 @@ expect_standin 'CodeRabbit failure titled rate limited' fail 'CodeRabbit: comple
 expect_standin 'CodeRabbit skipped titled rate limited' fail 'CodeRabbit: completed/skipped' "$standin_ok" \
   "$base$(titled_run CodeRabbit coderabbitai skipped 'Review rate limited')"
 expect_standin 'rule off by empty title' fail "$neutral_needle" "$standin_ok" "$base$limited" ''
+expect_standin 'empty title matching an empty rule' fail "$neutral_needle" "$standin_ok" \
+  "$base$(titled_run CodeRabbit coderabbitai neutral '')" ''
+expect_standin 'stand-in agent id with a tail' fail "$neutral_needle" "review-standin-98-${head_ref:0:9}-a4bcfe14x" "$base$limited"
+expect_standin 'stand-in with a longer ref' fail "$neutral_needle" "$standin_ok" "$base$limited" "$standin_title" "${head_ref}0"
 expect_standin 'other failure next to a rate-limited neutral' fail 'build: completed/failure' "$standin_ok" \
   "$(ok lint)$(titled_run build github-actions failure x)$limited"
 
