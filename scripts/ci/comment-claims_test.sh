@@ -96,7 +96,7 @@ expect_rc 0 '' scripts/ci/extra.py
 printf '%s\n' "echo \"a # --quoted-probe\" 'b # \$Q_PROBE'" 'echo a\ #\ --escaped-probe' >scripts/ci/quoted.sh
 expect_rc 0 '' scripts/ci/quoted.sh
 printf '%s\n' 'name: "a # --quoted-probe"' "other: 'it''s # --quoted-probe'" 'plain: it'\''s # --real-probe' >.github/quoted.yml
-printf '%s\n' 'later: foo "bar # --plain-probe' >>.github/quoted.yml
+printf '%s\n' 'later: foo "bar # --plain-probe' "subst: \"\$(echo # --yaml-literal)\"" >>.github/quoted.yml
 expect_rc 1 ".github/quoted.yml:3: flag '--real-probe' not found
 .github/quoted.yml:4: flag '--plain-probe' not found" .github/quoted.yml
 printf '%s\n' 'text: >' '  # --folded-text' 'steps:' '  - run: |' '      true;# --run-probe' \

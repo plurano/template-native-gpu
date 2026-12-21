@@ -103,7 +103,7 @@ class Lexer:
         """End the quote, or enter a "$( )" command inside double quotes, which bash reads as code."""
         if line[index] == self.quote:
             self.quote, self.ansi = "", False
-        elif self.quote == '"' and line.startswith("$(", index) and not line.startswith("$((", index):
+        elif not self.yaml and self.quote == '"' and line.startswith("$(", index) and not line.startswith("$((", index):
             self.quote = ""
             self.nested.append(-1)
 
