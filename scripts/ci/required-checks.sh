@@ -12,9 +12,10 @@
 # BUDGET_SKIP_NAME/_APP/_TEXT (all nonempty or off): that run's skip passes only when its summary matches the regex.
 # STANDIN_NEUTRAL_NAME/_APP/_TITLE (all nonempty or off): that run's neutral passes only with exactly that title and
 # STANDIN_STATUS naming a booked stand-in approval of this head: review-standin-<pr>-<first 9 of REF>-<8 agent chars>.
+# Trust: whoever can write commit statuses can mint that status, the same people who can push to the repository.
 #
 # Usage:
-#   gh api .../check-runs --paginate --jq '.check_runs[]|{name,status,conclusion,app:.app.slug,summary:.output.summary,id}' |
+#   gh api .../check-runs --paginate --jq '.check_runs[]|{name,status,conclusion,app:.app.slug,summary:.output.summary,title:.output.title,id}' |
 #     REQUIRED=$'a\nb' ALLOWED_SKIPS='' SELF=required-checks scripts/ci/required-checks.sh
 
 set -euo pipefail
