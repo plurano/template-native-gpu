@@ -21,7 +21,7 @@ ENDINGS = (
     ".c", ".h", ".cpp", ".cu", ".comp", ".build", ".patch",
 )
 # YAML opens a quoted scalar only where a value starts; a quote inside plain text is literal.
-YAML_STARTS = frozenset(":-[{,")
+YAML_STARTS = frozenset(":-[{")
 # Bash starts a new word after a blank or an unquoted control operator, so a hash there opens a comment.
 SHELL_BREAKS = frozenset("|&;()<>")
 FLAG = re.compile(r"(?<![\w-])--[a-z][a-z0-9-]*(?![\w-])")
@@ -62,12 +62,13 @@ def allowed(path: Path) -> tuple[set[str], set[str]]:
     return flags, names
 
 
-def opens_quote(line: str, index: int, yaml: bool, boundary: bool) -> bool:
+def opens_quote(line: str, index: int, yaml: bool, boundary: bool, flow: int = 0) -> bool:
     """Tell whether a quote character starts quoted text in shell or YAML."""
     if not yaml:
         return True
     before = line[:index].rstrip()
-    return boundary and (not before or before[-1] in YAML_STARTS)
+    # A comma separates values only inside a [ ] or { } flow collection; in block text it is plain scalar text.
+    return boundary and (not before or before[-1] in YAML_STARTS or (flow > 0 and before[-1] == ","))
 
 
 @dataclass
@@ -78,6 +79,8 @@ class Lexer:
     quote: str = ""
     ansi: bool = False
     arithmetic: int = 0
+    # Open [ and { of YAML flow collections, carried across lines like the quote.
+    flow: int = 0
     # Open parentheses of each "$( )" entered from double quotes; the quote resumes at its closing ).
     nested: list[int] = field(default_factory=list)
 
@@ -121,12 +124,15 @@ class Lexer:
     def code(self, line: str, index: int, boundary: bool, opened: list[tuple[str, bool]]) -> None:
         """Track quotes, (( )) arithmetic and here-documents in unquoted text."""
         char, previous = line[index], line[index - 1 : index]
-        if char in "'\"" and opens_quote(line, index, self.yaml, boundary):
+        if char in "'\"" and opens_quote(line, index, self.yaml, boundary, self.flow):
             self.quote = char
             # Bash $'...' text takes backslash escapes, so \' there does not end it.
             self.ansi = not self.yaml and char == "'" and previous == "$"
         elif self.yaml:
-            return
+            if char in "[{":
+                self.flow += 1
+            elif char in "]}" and self.flow:
+                self.flow -= 1
         elif line.startswith("((", index) and previous != "(":
             self.arithmetic += 1
         elif line.startswith("))", index) and previous != ")" and self.arithmetic:
