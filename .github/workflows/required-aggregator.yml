@@ -11,6 +11,8 @@
 # affected. This template has no change detector, so the list is empty.
 # Bot-opened release-please heads here may skip CodeRabbit; a CodeRabbit failure still fails.
 # Sourcery review may skip only with its weekly review-budget, review-limit or monthly free-line text; any other skip or a failure fails.
+# CodeRabbit may end neutral only as "Review rate limited" and only when the head carries a success commit status
+# stand-in-review whose description names the booked stand-in approval of that head (review-standin-<pr>-<sha9>-<agent8>).
 
 name: required-aggregator
 on:
@@ -22,6 +24,7 @@ on:
 permissions:
   contents: read
   checks: read
+  statuses: read
 
 jobs:
   required-checks:
@@ -32,14 +35,14 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - name: Test the check judge
         run: bash scripts/ci/required-checks_test.sh
-      # Waits only; a failure ends the wait early, the next step judges skips.
+      # Waits only; a failure ends the wait early, the next step judges skips and neutral results.
       - name: Wait for upstream workflows
         uses: lewagon/wait-on-check-action@369769072fe522a3a8a85c03c96af1e5242a1994 # v1.9.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           running-workflow-name: required-checks
-          allowed-conclusions: success,skipped
+          allowed-conclusions: success,skipped,neutral
           wait-interval: 20
       - name: Require success from every check run
         env:
@@ -50,6 +53,9 @@ jobs:
           RELEASE_HEAD_SKIPS: CodeRabbit
           BUDGET_SKIP_NAME: Sourcery review
           BUDGET_SKIP_APP: sourcery-ai
+          STANDIN_NEUTRAL_NAME: CodeRabbit
+          STANDIN_NEUTRAL_APP: coderabbitai
+          STANDIN_NEUTRAL_TITLE: Review rate limited
           BUDGET_SKIP_TEXT: 'review budget of [0-9,]+ diff characters for the last 7 days|has reached its review limit for now|used all [0-9,]+ of your free open source reviewed lines for this month'
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           HEAD_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
@@ -70,6 +76,9 @@ jobs:
             trivy filesystem
             cargo-deny (if Rust present)
         run: |
+          STANDIN_STATUS="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${REF}/status" \
+            --jq '[.statuses[] | select(.context == "stand-in-review" and .state == "success")][0].description // ""')"
+          export STANDIN_STATUS
           gh api "repos/${GITHUB_REPOSITORY}/commits/${REF}/check-runs?per_page=100" --paginate \
-            --jq '.check_runs[] | {name, status, conclusion, app: .app.slug, summary: .output.summary, id}' |
+            --jq '.check_runs[] | {name, status, conclusion, app: .app.slug, summary: .output.summary, title: .output.title, id}' |
             bash scripts/ci/required-checks.sh
