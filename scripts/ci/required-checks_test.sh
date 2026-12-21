@@ -228,6 +228,7 @@ run_standin() {
     STANDIN_STATUS="$1" "$judge"
 }
 
+# expect_standin LABEL pass|fail NEEDLE STATUS RUNS [TITLE] [REF]: judge with the stand-in rule; a fail must print NEEDLE.
 expect_standin() {
   local label="$1" want="$2" needle="$3" output status=0
   shift 3
@@ -241,6 +242,7 @@ expect_standin() {
   fi
 }
 
+# titled_run NAME APP CONCLUSION TITLE: one completed check run as a JSON line with an output title.
 titled_run() {
   jq -cn --arg n "$1" --arg a "$2" --arg c "$3" --arg t "$4" '{name: $n, status: "completed", conclusion: $c, app: $a, title: $t}'
 }
