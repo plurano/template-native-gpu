@@ -84,9 +84,8 @@ jobs:
         if: runner.os == 'Linux'
         timeout-minutes: 15
         run: |
-          sudo apt-get update
           # sycl/sycl.hpp includes ur_api.h (libclang-dpcpp-6-dev) and CL/cl.h (opencl-c-headers).
-          sudo apt-get install -y --no-install-recommends clang \
+          sudo scripts/ci/apt-install.sh clang \
             nvidia-cuda-toolkit libamdhip64-dev sycl-dpcpp-6-dev libclang-dpcpp-6-dev \
             opencl-c-headers
           clang++ --version
@@ -217,6 +216,8 @@ jobs:
         run: bash scripts/ci/codacy-config_test.sh
       - name: Codacy markdownlint skips what the pre-commit hook skips (.codacy.yml)
         run: python3 scripts/ci/codacy-config.py
+      - name: GPU toolchain downloads retry on slow or failing mirrors
+        run: bash scripts/ci/apt-install_test.sh
       - name: Best-practices claim check refuses its planted cases
         run: bash scripts/ci/bestpractices-claims_test.sh
       # fetch-depth 0 above brings the tags the release claims are read against.
