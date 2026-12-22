@@ -33,6 +33,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/ci/workflow-check.sh
+      - name: Check Renovate patterns for Docker builder images
+        run: python3 scripts/ci/renovate-patterns_test.py
 
   build-test:
     name: build + test (${{ matrix.os }})
