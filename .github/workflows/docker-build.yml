@@ -1,4 +1,4 @@
-# GitHub artifact attestations reach SLSA Build Level 3 when a reusable workflow builds and attests the image.
+# One reusable workflow builds and attests the image, the layout GitHub documents for SLSA Build Level 3.
 
 name: docker-build
 on:
