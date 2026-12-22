@@ -23,6 +23,7 @@ work_dir="$(mktemp -d "${TMPDIR:-/tmp}/project-security-test.XXXXXX")"
 readonly work_dir
 trap 'rm -rf "$work_dir"' EXIT
 
+# expect_failure NEEDLE COMMAND... — the command must exit 1 and print NEEDLE.
 expect_failure() {
   local needle="$1"
   shift
