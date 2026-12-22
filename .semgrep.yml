@@ -101,7 +101,7 @@ rules:
                   ...
                   with:
                     ...
-                    image: "=~/^[^,\\s]+@sha256:[0-9a-f]{64}$/"
+                    image: "=~/^[^,${}\\s]+@sha256:[0-9a-f]{64}$/"
           - patterns:
               - pattern: |
                   uses: $ACTION
@@ -114,7 +114,7 @@ rules:
                   ...
                   with:
                     ...
-                    driver-opts: "=~/^image=[^,\\s]+@sha256:[0-9a-f]{64}$/"
+                    driver-opts: "=~/^image=[^,${}\\s]+@sha256:[0-9a-f]{64}$/"
           - patterns:
               - pattern: |
                   uses: $ACTION
@@ -127,7 +127,7 @@ rules:
                   ...
                   with:
                     ...
-                    sbom: "=~/^generator=[^,\\s]+@sha256:[0-9a-f]{64}$/"
+                    sbom: "=~/^(false|generator=[^,${}\\s]+@sha256:[0-9a-f]{64})$/"
               - pattern-not-inside: |
                   ...
                   uses: $ACTION
@@ -142,13 +142,13 @@ rules:
                   ...
                   with:
                     ...
-                    append: $VALUE
+                    $KEY: $VALUE
+              - metavariable-regex:
+                  metavariable: $KEY
+                  regex: '(?i)^["'']?append["'']?$'
               - metavariable-regex:
                   metavariable: $ACTION
                   regex: '(?i)^["'']?docker/setup-buildx-action@'
-              - metavariable-regex:
-                  metavariable: $VALUE
-                  regex: '(?s).*'
           - patterns:
               - pattern: |
                   ...
@@ -156,13 +156,13 @@ rules:
                   ...
                   with:
                     ...
-                    attests: $VALUE
+                    $KEY: $VALUE
+              - metavariable-regex:
+                  metavariable: $KEY
+                  regex: '(?i)^["'']?(attests|build-contexts|cache-from)["'']?$'
               - metavariable-regex:
                   metavariable: $ACTION
                   regex: '(?i)^["'']?docker/build-push-action@'
-              - metavariable-regex:
-                  metavariable: $VALUE
-                  regex: '(?s).*'
           - patterns:
               - pattern: |
                   ...
@@ -170,7 +170,10 @@ rules:
                   ...
                   with:
                     ...
-                    build-args: $VALUE
+                    $KEY: $VALUE
+              - metavariable-regex:
+                  metavariable: $KEY
+                  regex: '(?i)^["'']?build-args["'']?$'
               - metavariable-regex:
                   metavariable: $ACTION
                   regex: '(?i)^["'']?docker/build-push-action@'
@@ -182,10 +185,9 @@ rules:
         - "**/.github/workflows/*.yml"
         - "**/.github/workflows/*.yaml"
     message: >
-      A pinned Docker action can still pull a default image by a floating tag.
-      This rule accepts only these literal inputs: setup-qemu image
-      NAME@sha256, setup-buildx driver-opts image=NAME@sha256 without append,
-      and build-push sbom false or generator=NAME@sha256 without attests and
-      without build-args that hold BUILDKIT_ATTEST_SBOM or an expression.
+      Pin QEMU image, Buildx driver-opts (image= only) and build-push sbom
+      (generator=) to literal NAME@sha256:DIGEST. sbom also accepts false.
+      Remove Buildx append, build-push attests, build-contexts, cache-from
+      and build-args containing BUILDKIT_ATTEST_SBOM or expressions.
     languages: [yaml]
     severity: ERROR
