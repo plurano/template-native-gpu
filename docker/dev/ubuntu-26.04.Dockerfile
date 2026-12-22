@@ -1,4 +1,4 @@
-# Ubuntu 24.04 dev image for PROJECT — CPU/host toolchain + the format/lint/scan
+# Ubuntu 26.04 dev image for PROJECT — CPU/host toolchain + the format/lint/scan
 # tools. GPU SDKs are NOT installed here (every backend resolves to its -ENOSYS
 # stub); see ubuntu-24.04-cuda.Dockerfile / ubuntu-24.04-sycl.Dockerfile for the
 # GPU lanes.
