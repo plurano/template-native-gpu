@@ -1,4 +1,4 @@
-# SLSA Build Level 3 requires the reusable workflow that attests the image to build it too.
+# GitHub artifact attestations reach SLSA Build Level 3 when a reusable workflow builds and attests the image.
 
 name: docker-build
 on:
@@ -19,7 +19,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-      id-token: write # cosign keyless + attestations
+      id-token: write # Sigstore signing of the attestation
       attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
