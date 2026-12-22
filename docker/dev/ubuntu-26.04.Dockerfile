@@ -3,7 +3,7 @@
 # stub); see ubuntu-24.04-cuda.Dockerfile / ubuntu-24.04-sycl.Dockerfile for the
 # GPU lanes.
 #
-# Multi-arch (linux/amd64,linux/arm64) via buildx in docker-publish.yml.
+# Multi-arch (linux/amd64,linux/arm64) via buildx in docker-build.yml.
 FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 ENV DEBIAN_FRONTEND=noninteractive
