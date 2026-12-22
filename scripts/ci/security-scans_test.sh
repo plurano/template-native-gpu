@@ -41,6 +41,26 @@ expect_failure() {
   fi
 }
 
+# expect_scan pass|fail RULE ROOT — scan ROOT; fail means RULE must refuse it.
+expect_scan() {
+  if [[ "$1" == fail ]]; then
+    expect_failure "$2" "$repo_root/scripts/ci/semgrep-scan.sh" "$3"
+  else
+    "$repo_root/scripts/ci/semgrep-scan.sh" "$3"
+  fi
+}
+
+# expect_run pass|fail NAME FILE LINE... — scan FILE with one step made of these lines.
+expect_run() {
+  local root="$work_dir/run-$2"
+  mkdir -p "$(dirname "$root/$3")"
+  {
+    printf 'steps:\n  - name: apt-get install by name\n'
+    printf '    %s\n' "${@:4}"
+  } >"$root/$3"
+  expect_scan "$1" 'ci-direct-package-install' "$root"
+}
+
 # expect_step pass|fail NAME USES [INPUT...] — scan a workflow with that step.
 expect_step() {
   local root="$work_dir/step-$2"
@@ -53,11 +73,7 @@ expect_step() {
     fi
     printf '      - uses: actions/checkout@v7\n'
   } >"$root/.github/workflows/w.yml"
-  if [[ "$1" == fail ]]; then
-    expect_failure 'docker-builder-image-unpinned' "$repo_root/scripts/ci/semgrep-scan.sh" "$root"
-  else
-    "$repo_root/scripts/ci/semgrep-scan.sh" "$root"
-  fi
+  expect_scan "$1" 'docker-builder-image-unpinned' "$root"
 }
 
 case "$mode" in
@@ -129,6 +145,22 @@ EOF2
     expect_step pass sbom-off-double "$build" 'sbom: "false"'
     expect_step pass sbom-off-single "$build" "sbom: 'false'"
     expect_step pass sbom-digest "$build" 'push: true' "sbom: generator=a/b:1$digest_pin" 'provenance: mode=max'
+    # One slow mirror fails a direct package install; the script retries on another.
+    workflow='.github/workflows/w.yml'
+    action='.github/actions/a/action.yml'
+    expect_run fail apt-get "$workflow" 'run: sudo apt-get install -y b'
+    expect_run fail apt-get-action "$action" 'shell: bash' 'run: sudo apt-get install -y b'
+    expect_run fail apt-yaml-suffix '.github/workflows/w.yaml' 'run: apt install b'
+    expect_run fail aptitude "$workflow" 'run: true && aptitude install b'
+    expect_run fail apt-get-path "$workflow" 'run: DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install b'
+    expect_run fail apt-get-quoted "$workflow" 'run: "sudo apt-get install b"'
+    expect_run fail apt-get-options "$workflow" 'run: |' '  sudo apt-get update' '  sudo apt-get -y -o X=1 install b'
+    expect_run fail apt-get-continued "$workflow" 'run: |' $'  sudo apt-get \\\n        install b'
+    expect_run fail apt-get-folded "$workflow" 'run: >-' '  sudo apt-get update &&' '  sudo apt-get -y' '  install b'
+    expect_run fail apt-get-plain-folded "$workflow" 'run: sudo apt-get' '  install b'
+    expect_run pass apt-next-key "$workflow" 'run: sudo apt-get update' 'id: npm install b'
+    expect_run pass apt-script"$workflow" 'run: sudo scripts/ci/apt-install.sh b'
+    expect_run pass apt-update-only "$workflow" 'run: |' '  sudo apt-get update' '  npm install b'
     printf 'semgrep scan policy tests passed\n'
     ;;
   gitleaks-scan)

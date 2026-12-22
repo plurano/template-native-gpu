@@ -191,3 +191,26 @@ rules:
       and build-args containing BUILDKIT_ATTEST_SBOM, BUILDKIT_SYNTAX or expressions.
     languages: [yaml]
     severity: ERROR
+
+  - id: ci-direct-package-install
+    pattern-either:
+      - patterns:
+          - pattern: |
+              run: $CMD
+          - metavariable-regex:
+              metavariable: $CMD
+              regex: '(?s)(?:.*[\s;&|()"''`/])?(?:apt|apt-get|aptitude)(?=[\s\\])(?:[^\n;&|\\]|\\.)*?\sinstall\b'
+      # WHY: YAML folds the lines of every scalar but a literal block into one command.
+      - pattern-regex: '(?m)^( *)(- +)?run:(?! *\|)(?:[^\n]|\n(?: *\n)*(?(2)\1 {3}|\1 ))*?(?<=[\s;&|()"''`/])(?:apt|apt-get|aptitude)(?=\s)(?:[^\n;&|]|\n(?(2)\1 {3}|\1 ))*?(?<=\s)install\b'
+    paths:
+      include:
+        - "**/.github/workflows/*.yml"
+        - "**/.github/workflows/*.yaml"
+        - "**/.github/actions/**/*.yml"
+        - "**/.github/actions/**/*.yaml"
+    message: >
+      Install packages in CI with scripts/ci/apt-install.sh. It retries on
+      another mirror; a direct install fails the job when one mirror is slow.
+      Give the step a limit above 10 minutes, enough for all four attempts.
+    languages: [yaml]
+    severity: ERROR
