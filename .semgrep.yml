@@ -85,3 +85,107 @@ rules:
       examples/full-gpu-matrix/core/test/test_env.h, the one portable helper.
     languages: [c, cpp]
     severity: ERROR
+
+  - id: docker-builder-image-unpinned
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: |
+                  uses: $ACTION
+              - metavariable-regex:
+                  metavariable: $ACTION
+                  regex: '(?i)^["'']?docker/setup-qemu-action@'
+              - pattern-not-inside: |
+                  ...
+                  uses: $ACTION
+                  ...
+                  with:
+                    ...
+                    image: "=~/^[^,\\s]+@sha256:[0-9a-f]{64}$/"
+          - patterns:
+              - pattern: |
+                  uses: $ACTION
+              - metavariable-regex:
+                  metavariable: $ACTION
+                  regex: '(?i)^["'']?docker/setup-buildx-action@'
+              - pattern-not-inside: |
+                  ...
+                  uses: $ACTION
+                  ...
+                  with:
+                    ...
+                    driver-opts: "=~/^image=[^,\\s]+@sha256:[0-9a-f]{64}$/"
+          - patterns:
+              - pattern: |
+                  uses: $ACTION
+              - metavariable-regex:
+                  metavariable: $ACTION
+                  regex: '(?i)^["'']?docker/build-push-action@'
+              - pattern-not-inside: |
+                  ...
+                  uses: $ACTION
+                  ...
+                  with:
+                    ...
+                    sbom: "=~/^generator=[^,\\s]+@sha256:[0-9a-f]{64}$/"
+              - pattern-not-inside: |
+                  ...
+                  uses: $ACTION
+                  ...
+                  with:
+                    ...
+                    sbom: false
+          - patterns:
+              - pattern: |
+                  ...
+                  uses: $ACTION
+                  ...
+                  with:
+                    ...
+                    append: $VALUE
+              - metavariable-regex:
+                  metavariable: $ACTION
+                  regex: '(?i)^["'']?docker/setup-buildx-action@'
+              - metavariable-regex:
+                  metavariable: $VALUE
+                  regex: '(?s).*'
+          - patterns:
+              - pattern: |
+                  ...
+                  uses: $ACTION
+                  ...
+                  with:
+                    ...
+                    attests: $VALUE
+              - metavariable-regex:
+                  metavariable: $ACTION
+                  regex: '(?i)^["'']?docker/build-push-action@'
+              - metavariable-regex:
+                  metavariable: $VALUE
+                  regex: '(?s).*'
+          - patterns:
+              - pattern: |
+                  ...
+                  uses: $ACTION
+                  ...
+                  with:
+                    ...
+                    build-args: $VALUE
+              - metavariable-regex:
+                  metavariable: $ACTION
+                  regex: '(?i)^["'']?docker/build-push-action@'
+              - metavariable-regex:
+                  metavariable: $VALUE
+                  regex: '(?is).*(BUILDKIT_ATTEST_SBOM|\$\{\{)'
+    paths:
+      include:
+        - "**/.github/workflows/*.yml"
+        - "**/.github/workflows/*.yaml"
+    message: >
+      A pinned Docker action can still pull a default image by a floating tag.
+      This rule accepts only these literal inputs: setup-qemu image
+      NAME@sha256, setup-buildx driver-opts image=NAME@sha256 without append,
+      and build-push sbom false or generator=NAME@sha256 without attests and
+      without build-args that hold BUILDKIT_ATTEST_SBOM or an expression.
+    languages: [yaml]
+    severity: ERROR

@@ -41,6 +41,25 @@ expect_failure() {
   fi
 }
 
+# expect_step pass|fail NAME USES [INPUT...] — scan a workflow with that step.
+expect_step() {
+  local root="$work_dir/step-$2"
+  mkdir -p "$root/.github/workflows"
+  {
+    printf 'jobs:\n  a:\n    steps:\n      - id: s\n        %s\n' "$3"
+    if (($# > 3)); then
+      printf '        with:\n'
+      printf '          %s\n' "${@:4}"
+    fi
+    printf '      - uses: actions/checkout@v7\n'
+  } >"$root/.github/workflows/w.yml"
+  if [[ "$1" == fail ]]; then
+    expect_failure 'docker-builder-image-unpinned' "$repo_root/scripts/ci/semgrep-scan.sh" "$root"
+  else
+    "$repo_root/scripts/ci/semgrep-scan.sh" "$root"
+  fi
+}
+
 case "$mode" in
   semgrep)
     test_dir="$work_dir/semgrep-test"
@@ -66,6 +85,37 @@ static inline int helper(void) { return setenv("PROJ_X", "1", 1) + unsetenv("PRO
 EOF2
     expect_failure 'posix-env-unportable' "$repo_root/scripts/ci/semgrep-scan.sh" "$test_dir/env-planted"
     "$repo_root/scripts/ci/semgrep-scan.sh" "$test_dir/env-clean"
+    # A pinned Docker action still pulls its default image by a floating tag.
+    digest_pin="@sha256:$(printf '0%.0s' {1..64})"
+    qemu='uses: docker/setup-qemu-action@v4'
+    buildx='uses: docker/setup-buildx-action@v4'
+    build='uses: docker/build-push-action@v7'
+    expect_step fail qemu-default "$qemu"
+    expect_step fail qemu-tag "$qemu" 'image: a/b:latest'
+    expect_step pass qemu-digest "$qemu" "image: a/b:1$digest_pin" 'cache-image: false'
+    expect_step pass qemu-digest-last "$qemu" 'cache-image: false' "image: a/b:1$digest_pin"
+    expect_step fail buildx-default "$buildx" 'cache-binary: false'
+    expect_step pass buildx-digest "$buildx" "driver-opts: image=a/b:1$digest_pin" 'cache-binary: false'
+    expect_step fail buildx-other-opt "$buildx" 'driver-opts: network=host' "name: b$digest_pin"
+    expect_step fail sbom-default "$build" 'push: true' 'sbom: true' 'provenance: mode=max'
+    expect_step fail sbom-tag "$build" 'sbom: generator=a/b:stable-1'
+    expect_step fail qemu-quoted 'uses: "docker/setup-qemu-action@v4"'
+    expect_step pass qemu-quoted-digest 'uses: "docker/setup-qemu-action@v4"' "image: 'a/b:1$digest_pin'"
+    expect_step fail buildx-image-second "$buildx" "driver-opts: network=host,image=a/b:1$digest_pin"
+    expect_step fail buildx-image-twice "$buildx" "driver-opts: image=a/b:1$digest_pin,image=a/b:latest"
+    expect_step fail buildx-append "$buildx" "driver-opts: image=a/b:1$digest_pin" 'append: "- endpoint: ssh://b"'
+    expect_step fail sbom-twice "$build" "sbom: generator=a/b:1$digest_pin,generator=a/b:latest"
+    expect_step fail sbom-attests "$build" 'sbom: false' 'attests: type=sbom'
+    expect_step fail sbom-attests-block "$build" 'sbom: false' 'attests: |' '  type=provenance,mode=max' '  type=sbom'
+    expect_step fail sbom-attests-expression "$build" 'sbom: false' "attests: \${{ inputs.attests }}"
+    expect_step fail sbom-unset "$build" 'push: true'
+    expect_step fail sbom-uppercase "$build" 'SBOM: true'
+    expect_step fail sbom-build-arg "$build" 'sbom: false' 'build-args: BUILDKIT_ATTEST_SBOM=generator=a/b:latest'
+    expect_step fail build-arg-expression "$build" 'sbom: false' "build-args: \${{ inputs.build_args }}"
+    expect_step pass build-arg "$build" 'sbom: false' 'build-args: VERSION=1'
+    expect_step fail qemu-uppercase 'uses: Docker/Setup-QEMU-Action@v4'
+    expect_step pass sbom-off "$build" 'sbom: false'
+    expect_step pass sbom-digest "$build" 'push: true' "sbom: generator=a/b:1$digest_pin" 'provenance: mode=max'
     printf 'semgrep scan policy tests passed\n'
     ;;
   gitleaks-scan)
