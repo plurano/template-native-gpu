@@ -8,9 +8,10 @@
 # ALLOWED_SKIPS names jobs a change detector found unaffected.
 # REQUIRED prevents missing workflows from passing. SELF names the aggregator's own check.
 # RELEASE_HEAD_SKIPS: release-please--*, HEAD_REPO=BASE_REPO (nonempty), Bot author; off on push.
-# BUDGET_SKIP_NAME/_APP/_TEXT (all nonempty or off): that run's skip passes only when its summary matches the regex.
-# Both stand-in rules require STANDIN_NEUTRAL_NAME/_APP and STANDIN_STATUS approving this 40-hex REF.
+# Both summary rules require nonempty BUDGET_SKIP_NAME/_APP and a nonempty matching regex.
+# BUDGET_SKIP_TEXT allows a skip without approval. STANDIN_BUDGET_TEXT requires STANDIN_STATUS approving this 40-hex REF.
 # Approval format: review-standin-<pr>-<first 9 of REF>-<8 agent chars>.
+# Both title rules require the same approval and nonempty STANDIN_NEUTRAL_NAME/_APP.
 # STANDIN_NEUTRAL_TITLE allows only an exact neutral title match. Empty disables this rule.
 # STANDIN_SKIP_TITLE allows only an exact skip title match on same-repo renovate/ Bot PRs. Empty disables this rule.
 # Trust: whoever can write commit statuses can mint that status, the same people who can push to the repository.
@@ -39,27 +40,24 @@ if [[ -n "${HEAD_REPO:-}" && "${HEAD_REPO:-}" == "${BASE_REPO:-}" && "${HEAD_AUT
   esac
 fi
 
-standin_on=''
-if [[ -n "${STANDIN_NEUTRAL_NAME:-}" && -n "${STANDIN_NEUTRAL_APP:-}" &&
-  "${REF:-}" =~ ^[0-9a-f]{40}$ && "${STANDIN_STATUS:-}" =~ ^review-standin-[1-9][0-9]*-${REF:0:9}-[A-Za-z0-9_-]{8}([[:space:]]|$) ]]; then
-  standin_on=1
-fi
-
-budget_on=''
-if [[ -n "${BUDGET_SKIP_NAME:-}" && -n "${BUDGET_SKIP_APP:-}" && -n "${BUDGET_SKIP_TEXT:-}" ]]; then
-  budget_on=1
+approved=''
+if [[ "${REF:-}" =~ ^[0-9a-f]{40}$ && "${STANDIN_STATUS:-}" =~ ^review-standin-[1-9][0-9]*-${REF:0:9}-[A-Za-z0-9_-]{8}([[:space:]]|$) ]]; then
+  approved=1
 fi
 
 findings="$(jq -rs --arg required "$REQUIRED" --arg allowed "${ALLOWED_SKIPS:-}" \
-  --arg release_skips "$release_head_skips" --arg self "$SELF" --arg budget_on "$budget_on" \
+  --arg release_skips "$release_head_skips" --arg self "$SELF" --arg approved "$approved" \
   --arg budget_name "${BUDGET_SKIP_NAME:-}" --arg budget_app "${BUDGET_SKIP_APP:-}" \
-  --arg budget_text "${BUDGET_SKIP_TEXT:-}" --arg standin_on "$standin_on" \
+  --arg budget_text "${BUDGET_SKIP_TEXT:-}" --arg standin_budget_text "${STANDIN_BUDGET_TEXT:-}" \
   --arg standin_name "${STANDIN_NEUTRAL_NAME:-}" --arg standin_app "${STANDIN_NEUTRAL_APP:-}" \
   --arg standin_title "${STANDIN_NEUTRAL_TITLE:-}" --arg standin_skip_title "$standin_skip_title" '
   def names($s): $s | split("\n") | map(select(length > 0));
-  def budget_skip: $budget_on == "1" and .name == $budget_name and .app == $budget_app
-    and ((.summary // "") | test($budget_text));
-  def standin_approved: $standin_on == "1" and .name == $standin_name and .app == $standin_app
+  def matches_check($name; $app): $name != "" and $app != "" and .name == $name and .app == $app;
+  def budget_skip: matches_check($budget_name; $budget_app)
+    and ((.summary // "") |
+      ($budget_text != "" and test($budget_text))
+      or ($approved == "1" and $standin_budget_text != "" and test($standin_budget_text)));
+  def standin_approved: $approved == "1" and matches_check($standin_name; $standin_app)
     and ((.conclusion == "neutral" and $standin_title != "" and .title == $standin_title)
       or (.conclusion == "skipped" and $standin_skip_title != "" and .title == $standin_skip_title));
   def newest: group_by([.name, .app])
