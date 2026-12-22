@@ -77,6 +77,25 @@ class DockerPatternsTest(unittest.TestCase):
                 with self.subTest(line=line):
                     self.assertEqual(self.pins(f"with:\n  {line}\n"), [])
 
+    def test_line_boundaries(self) -> None:
+        """Track indented pins with CRLF or tab indentation, skip column-zero keys."""
+        for key, (prefix, name, version) in IMAGES.items():
+            line = f"{key}: {prefix}docker.io/{name}:{version}@{DIGEST}"
+            for indent, ending in (("  ", "\r\n"), ("\t", "\n")):
+                with self.subTest(key=key, indent=indent, ending=ending):
+                    pins = self.pins(f"with:{ending}{indent}{line}{ending}")
+                    self.assertEqual(pins, [(name, version, DIGEST)])
+            with self.subTest(key=key, indent=""):
+                self.assertEqual(self.pins(f"with:\n{line}\n"), [])
+
+    def test_version_whitespace(self) -> None:
+        """Reject versions that span words or lines."""
+        for key, (prefix, name, version) in IMAGES.items():
+            for separator in (" ", "\n"):
+                with self.subTest(key=key, separator=separator):
+                    value = f"{prefix}docker.io/{name}:{version}{separator}extra@{DIGEST}"
+                    self.assertEqual(self.pins(f"with:\n  {key}: {value}\n"), [])
+
     def test_comment_stays_out(self) -> None:
         """Keep a comment out of the match, since Renovate replaces every copy in it."""
         for key, (prefix, name, version) in IMAGES.items():

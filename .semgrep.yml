@@ -179,7 +179,7 @@ rules:
                   regex: '(?i)^["'']?docker/build-push-action@'
               - metavariable-regex:
                   metavariable: $VALUE
-                  regex: '(?is).*(BUILDKIT_ATTEST_SBOM|\$\{\{)'
+                  regex: '(?is).*(BUILDKIT_ATTEST_SBOM|BUILDKIT_SYNTAX|\$\{\{)'
     paths:
       include:
         - "**/.github/workflows/*.yml"
@@ -188,6 +188,6 @@ rules:
       Pin QEMU image, Buildx driver-opts (image= only) and build-push sbom
       (generator=) to literal NAME@sha256:DIGEST. sbom also accepts false.
       Remove Buildx append, build-push attests, build-contexts, cache-from
-      and build-args containing BUILDKIT_ATTEST_SBOM or expressions.
+      and build-args containing BUILDKIT_ATTEST_SBOM, BUILDKIT_SYNTAX or expressions.
     languages: [yaml]
     severity: ERROR

@@ -118,6 +118,9 @@ EOF2
     expect_step fail sbom-unset "$build" 'push: true'
     expect_step fail sbom-uppercase "$build" 'SBOM: true'
     expect_step fail sbom-build-arg "$build" 'sbom: false' 'build-args: BUILDKIT_ATTEST_SBOM=generator=a/b:latest'
+    expect_step fail syntax-build-arg "$build" 'sbom: false' 'build-args: BUILDKIT_SYNTAX=docker/dockerfile:1'
+    expect_step fail syntax-digest "$build" 'sbom: false' "build-args: BUILDKIT_SYNTAX=a/b:1$digest_pin"
+    expect_step fail syntax-block "$build" 'sbom: false' 'build-args: |' '  VERSION=1' '  BUILDKIT_SYNTAX=a/b:1'
     expect_step fail build-args-uppercase "$build" 'sbom: false' 'BUILD-ARGS: BUILDKIT_ATTEST_SBOM=generator=a/b:latest'
     expect_step fail build-arg-expression "$build" 'sbom: false' "build-args: \${{ inputs.build_args }}"
     expect_step pass build-arg "$build" 'sbom: false' 'build-args: VERSION=1'
