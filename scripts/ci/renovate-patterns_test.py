@@ -77,6 +77,15 @@ class DockerPatternsTest(unittest.TestCase):
                 with self.subTest(line=line):
                     self.assertEqual(self.pins(f"with:\n  {line}\n"), [])
 
+    def test_comment_stays_out(self) -> None:
+        """Keep a comment out of the match, since Renovate replaces every copy in it."""
+        for key, (prefix, name, version) in IMAGES.items():
+            line = f"  {key}: {prefix}docker.io/{name}:{version}@{DIGEST} # was {version}"
+            with self.subTest(key=key):
+                matches = [m.group() for p in self.patterns for m in p.finditer(line)]
+                self.assertEqual(len(matches), 1)
+                self.assertNotIn("#", matches[0])
+
     def test_wrong_repository(self) -> None:
         """Refuse each image under an input that belongs to another one."""
         for key, other in permutations(IMAGES, 2):
