@@ -11,7 +11,8 @@
 # affected. This template has no change detector, so the list is empty.
 # Bot-opened release-please heads here may skip CodeRabbit; a CodeRabbit failure still fails.
 # Same-repository renovate/ bot PRs need stand-in approval of this head for CodeRabbit's bot-ineligible skip.
-# Sourcery review may skip only with its weekly review-budget, review-limit or monthly free-line text; any other skip or a failure fails.
+# Sourcery's weekly review-budget, review-limit and monthly free-line skips need no approval.
+# Sourcery's automatic re-review limit requires stand-in approval of this head because the PR gets no further automatic reviews.
 # CodeRabbit may end neutral only as "Review rate limited" and only when the head carries a success commit status
 # stand-in-review whose description names the booked stand-in approval of that head (review-standin-<pr>-<sha9>-<agent8>).
 
@@ -59,6 +60,7 @@ jobs:
           STANDIN_NEUTRAL_TITLE: Review rate limited
           STANDIN_SKIP_TITLE: 'Review skipped: bot user not eligible for review'
           BUDGET_SKIP_TEXT: 'review budget of [0-9,]+ diff characters for the last 7 days|has reached its review limit for now|used all [0-9,]+ of your free open source reviewed lines for this month'
+          STANDIN_BUDGET_TEXT: '^This pull request has used its 5 automatic re-reviews\.'
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           HEAD_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}

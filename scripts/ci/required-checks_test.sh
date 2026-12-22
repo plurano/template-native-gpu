@@ -235,6 +235,51 @@ readonly standin_name standin_app standin_title skip_title
 readonly head_ref=9f0360609512984f3ecc8e284fed16bae4fc18c3
 readonly standin_ok="review-standin-98-${head_ref:0:9}-a4bcfe14 evidence sha256:0123"
 
+# Locals keep this rule's settings out of the later cases.
+test_rereview_limit() {
+  local standin_budget_regex summary limit_skip skipped needle conclusion ordinary
+  standin_budget_regex="$(workflow_value STANDIN_BUDGET_TEXT "'")"
+  if [[ -z "$standin_budget_regex" || "$standin_budget_regex" == *"'"* ]]; then
+    printf 'FAIL workflow STANDIN_BUDGET_TEXT: expected a nonempty single-quoted regex in %s\n' "$workflow" >&2
+    exit 1
+  fi
+  local -x BUDGET_SKIP_NAME="$budget_name" BUDGET_SKIP_APP="$budget_app" BUDGET_SKIP_TEXT="$budget_regex"
+  local -x STANDIN_BUDGET_TEXT="$standin_budget_regex" REF="$head_ref" STANDIN_STATUS="$standin_ok"
+  local -x STANDIN_NEUTRAL_NAME='' STANDIN_NEUTRAL_APP=''
+  summary='This pull request has used its 5 automatic re-reviews. Comment'
+  limit_skip="$(app_run "$budget_name" "$budget_app" skipped "$summary")"
+  skipped="$base$limit_skip"
+  needle='Sourcery review: completed/skipped'
+
+  expect_pass 'approved re-review limit' "$skipped" '' feat/x fork/r o/r '' User
+  STANDIN_NEUTRAL_NAME="$standin_name" STANDIN_NEUTRAL_APP="$standin_app" \
+    expect_pass 'approved re-review limit with CodeRabbit set' "$skipped" ''
+  expect_failure 'other re-review count' "$needle" "$base$(app_run "$budget_name" "$budget_app" skipped "${summary/5/50}")" ''
+  BUDGET_SKIP_TEXT='' expect_pass 're-review independent of ordinary budget text' "$skipped" ''
+  STANDIN_STATUS='' expect_failure 're-review without approval' "$needle" "$skipped" ''
+  STANDIN_STATUS="review-standin-98-012345678-a4bcfe14" expect_failure 're-review approval of another head' "$needle" "$skipped" ''
+  REF="${head_ref:0:9}" expect_failure 'short re-review SHA' "$needle" "$skipped" ''
+  expect_failure 'other re-review app' "$needle" "$base$(app_run "$budget_name" github-actions skipped "$summary")" ''
+  expect_failure 'other re-review name' 'extra: completed/skipped' "$base$(app_run extra "$budget_app" skipped "$summary")" ''
+  expect_failure 'unfinished re-review skip' 'Sourcery review: in_progress/skipped' "$base${limit_skip/completed/in_progress}" ''
+  for conclusion in failure cancelled neutral; do
+    expect_failure "re-review text on $conclusion" "$budget_name: completed/$conclusion" \
+      "$base$(app_run "$budget_name" "$budget_app" "$conclusion" "$summary")" ''
+  done
+  expect_failure 'prefixed re-review text' "$needle" "$base$(app_run "$budget_name" "$budget_app" skipped "See $summary")" ''
+  expect_failure 'missing re-review period' "$needle" "$base$(app_run "$budget_name" "$budget_app" skipped "${summary/./}")" ''
+  expect_failure 'second-line re-review text' "$needle" "$base$(app_run "$budget_name" "$budget_app" skipped $'See\n'"$summary")" ''
+  expect_failure 'null re-review summary' "$needle" \
+    "$base"'{"name":"Sourcery review","status":"completed","conclusion":"skipped","app":"sourcery-ai","summary":null}' ''
+  STANDIN_BUDGET_TEXT='' expect_failure 'disabled re-review text' "$needle" "$skipped" ''
+  BUDGET_SKIP_NAME='' expect_failure 'matching empty re-review name' ': completed/skipped' "$base$(app_run '' "$budget_app" skipped "$summary")" ''
+  BUDGET_SKIP_APP='' expect_failure 'matching empty re-review app' "$needle" "$base$(app_run "$budget_name" '' skipped "$summary")" ''
+  for ordinary in "$budget_summary" "$limit_summary" "$lines_summary"; do
+    STANDIN_STATUS='' expect_pass "no approval needed for $ordinary" "$base$(app_run "$budget_name" "$budget_app" skipped "$ordinary")" ''
+  done
+}
+test_rereview_limit
+
 # run_standin STATUS RUNS [TITLE] [REF]: judge RUNS with the stand-in neutral rule on.
 run_standin() {
   printf '%s\n' "$2" | REQUIRED="$required" ALLOWED_SKIPS='' SELF=agg STANDIN_NEUTRAL_NAME="$standin_name" \
