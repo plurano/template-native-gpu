@@ -10,7 +10,11 @@
 # that may be skipped: jobs a change detector in the same run decided are not
 # affected. This template has no change detector, so the list is empty.
 # Bot-opened release-please heads here may skip CodeRabbit; a CodeRabbit failure still fails.
-# Sourcery review may skip only with its weekly review-budget or review-limit text; any other skip or a failure fails.
+# Same-repository renovate/ bot PRs need stand-in approval of this head for CodeRabbit's bot-ineligible skip.
+# Sourcery's weekly review-budget, review-limit and monthly free-line skips need no approval.
+# Sourcery's automatic re-review limit requires stand-in approval of this head because the PR gets no further automatic reviews.
+# CodeRabbit may end neutral only as "Review rate limited" and only when the head carries a success commit status
+# stand-in-review whose description names the booked stand-in approval of that head (review-standin-<pr>-<sha9>-<agent8>).
 
 name: required-aggregator
 on:
@@ -22,6 +26,7 @@ on:
 permissions:
   contents: read
   checks: read
+  statuses: read
 
 jobs:
   required-checks:
@@ -29,17 +34,17 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Test the check judge
         run: bash scripts/ci/required-checks_test.sh
-      # Waits only; a failure ends the wait early, the next step judges skips.
+      # Waits only; a failure ends the wait early, the next step judges skips and neutral results.
       - name: Wait for upstream workflows
         uses: lewagon/wait-on-check-action@369769072fe522a3a8a85c03c96af1e5242a1994 # v1.9.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           running-workflow-name: required-checks
-          allowed-conclusions: success,skipped
+          allowed-conclusions: success,skipped,neutral
           wait-interval: 20
       - name: Require success from every check run
         env:
@@ -50,7 +55,12 @@ jobs:
           RELEASE_HEAD_SKIPS: CodeRabbit
           BUDGET_SKIP_NAME: Sourcery review
           BUDGET_SKIP_APP: sourcery-ai
-          BUDGET_SKIP_TEXT: 'review budget of [0-9,]+ diff characters for the last 7 days|has reached its review limit for now'
+          STANDIN_NEUTRAL_NAME: CodeRabbit
+          STANDIN_NEUTRAL_APP: coderabbitai
+          STANDIN_NEUTRAL_TITLE: Review rate limited
+          STANDIN_SKIP_TITLE: 'Review skipped: bot user not eligible for review'
+          BUDGET_SKIP_TEXT: 'review budget of [0-9,]+ diff characters for the last 7 days|has reached its review limit for now|used all [0-9,]+ of your free open source reviewed lines for this month'
+          STANDIN_BUDGET_TEXT: '^This pull request has used its 5 automatic re-reviews\.'
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           HEAD_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
@@ -70,6 +80,9 @@ jobs:
             trivy filesystem
             cargo-deny (if Rust present)
         run: |
+          STANDIN_STATUS="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${REF}/status" \
+            --jq '[.statuses[] | select(.context == "stand-in-review" and .state == "success")][0].description // ""')"
+          export STANDIN_STATUS
           gh api "repos/${GITHUB_REPOSITORY}/commits/${REF}/check-runs?per_page=100" --paginate \
-            --jq '.check_runs[] | {name, status, conclusion, app: .app.slug, summary: .output.summary, id}' |
+            --jq '.check_runs[] | {name, status, conclusion, app: .app.slug, summary: .output.summary, title: .output.title, id}' |
             bash scripts/ci/required-checks.sh

@@ -1,0 +1,2 @@
+flag: --paginate # gh api: the aggregator fetches every page of check runs before calling required-checks.sh
+flag: --jq # gh api: the aggregator selects the check fields required-checks.sh reads from stdin

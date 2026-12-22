@@ -1,7 +1,7 @@
 {
   "name": "PROJECT dev",
   "build": {
-    "dockerfile": "../docker/dev/ubuntu-24.04.Dockerfile",
+    "dockerfile": "../docker/dev/ubuntu-26.04.Dockerfile",
     "context": ".."
   },
   "features": {
