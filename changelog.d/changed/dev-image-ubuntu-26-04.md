@@ -1,0 +1,1 @@
+- The host-toolchain dev image now builds on Ubuntu 26.04; its Dockerfile is `docker/dev/ubuntu-26.04.Dockerfile` (was `ubuntu-24.04.Dockerfile`). The CUDA and SYCL dev images keep their Ubuntu 24.04 bases.
