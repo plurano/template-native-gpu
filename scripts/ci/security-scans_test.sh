@@ -31,8 +31,9 @@ expect_failure() {
   output="$("$@" 2>&1)"
   status=$?
   set -e
-  if [[ $status -eq 0 ]]; then
-    printf 'expected command to fail, but exited 0: %s\noutput:\n%s\n' "$*" "$output" >&2
+  # Both scanners exit 1 on a finding; another code is a scan that did not run.
+  if [[ $status -ne 1 ]]; then
+    printf 'expected exit 1, got %s: %s\noutput:\n%s\n' "$status" "$*" "$output" >&2
     exit 1
   fi
   if [[ "$output" != *"$needle"* ]]; then
@@ -52,6 +53,10 @@ expect_scan() {
 
 # expect_run pass|fail NAME FILE LINE... — scan FILE with one step made of these lines.
 expect_run() {
+  if (($# < 4)); then
+    printf 'expect_run needs a verdict, name, file and step line, got: %s\n' "$*" >&2
+    exit 2
+  fi
   local root="$work_dir/run-$2"
   mkdir -p "$(dirname "$root/$3")"
   {
@@ -158,8 +163,13 @@ EOF2
     expect_run fail apt-get-continued "$workflow" 'run: |' $'  sudo apt-get \\\n        install b'
     expect_run fail apt-get-folded "$workflow" 'run: >-' '  sudo apt-get update &&' '  sudo apt-get -y' '  install b'
     expect_run fail apt-get-plain-folded "$workflow" 'run: sudo apt-get' '  install b'
+    expect_run fail apt-get-quoted-command "$workflow" 'run: |' '  sudo "apt-get" install b'
+    expect_run fail apt-get-quoted-install "$workflow" 'run: |' "  sudo apt-get -y 'install' b"
+    expect_run fail apt-get-after-echo "$workflow" 'run: |' '  echo start && sudo apt-get install b'
+    expect_run pass apt-get-printed "$workflow" 'run: |' '  echo "apt-get install b"'
+    expect_run pass apt-get-comment "$workflow" 'run: |' '  true # apt-get install b'
     expect_run pass apt-next-key "$workflow" 'run: sudo apt-get update' 'id: npm install b'
-    expect_run pass apt-script"$workflow" 'run: sudo scripts/ci/apt-install.sh b'
+    expect_run pass apt-script "$workflow" 'run: sudo scripts/ci/apt-install.sh b'
     expect_run pass apt-update-only "$workflow" 'run: |' '  sudo apt-get update' '  npm install b'
     printf 'semgrep scan policy tests passed\n'
     ;;
