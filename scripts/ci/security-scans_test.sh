@@ -196,6 +196,10 @@ EOF2
     expect_run pass apt-get-here-document "$workflow" 'run: |' '  cat <<EOF' '  apt-get install b' '  EOF'
     expect_run pass apt-update-expression "$workflow" 'run: |' "  sudo apt-get update # \${{ a }}" '  npm install b'
     expect_run fail apt-get-case "$workflow" 'run: |' "  case \"\$X\" in a) apt-get install b ;; esac"
+    expect_run pass apt-get-echo-words "$workflow" 'run: echo apt-get install b'
+    expect_run pass apt-get-printf-words "$workflow" 'run: |' '  printf "%s\n" apt-get install b'
+    expect_run pass apt-get-echo-expression "$workflow" "run: echo \"apt-get install \${{ matrix.b }}\""
+    expect_run fail apt-get-assigned-expression "$workflow" "run: grep=1 sudo apt-get install \${{ matrix.b }}"
     expect_run pass apt-get-printed "$workflow" 'run: |' '  echo "apt-get install b"'
     expect_run pass apt-get-comment "$workflow" 'run: |' '  true # apt-get install b'
     expect_run pass apt-next-key "$workflow" 'run: sudo apt-get update' 'id: npm install b'

@@ -205,7 +205,12 @@ rules:
                     - patterns:
                         - pattern-either:
                             - pattern: $APT ... $SUB ...
-                            - pattern: $PRE ... $APT ... $SUB ...
+                            - patterns:
+                                - pattern: $PRE ... $APT ... $SUB ...
+                                # WHY: these commands only print or search text; any other wrapper counts.
+                                - metavariable-regex:
+                                    metavariable: $PRE
+                                    regex: '^(?!(?:echo|printf|[ef]?grep|rg|git)$)'
                         # WHY: quotes and backslashes may split a word, as in a"pt-get".
                         - metavariable-regex:
                             metavariable: $APT
@@ -216,7 +221,11 @@ rules:
                     - patterns:
                         - pattern-either:
                             - pattern: $SHELL ... $SCRIPT ...
-                            - pattern: $PRE ... $SHELL ... $SCRIPT ...
+                            - patterns:
+                                - pattern: $PRE ... $SHELL ... $SCRIPT ...
+                                - metavariable-regex:
+                                    metavariable: $PRE
+                                    regex: '^(?!(?:echo|printf|[ef]?grep|rg|git)$)'
                         - metavariable-regex:
                             metavariable: $SHELL
                             regex: '^(?:.*/)?(?:ba|da)?sh$'
@@ -232,7 +241,7 @@ rules:
               regex: '(?s).*\$\{\{'
           - metavariable-regex:
               metavariable: $CMD
-              regex: '(?s)(?:.*\n)?(?:[^#\n]*[^-\w#\n])?(?:apt|apt-get|aptitude)["'']?\s(?:\\\n|[^;&|#\n])*?\b(?:(?:re)?install|build-dep)(?![-\w])'
+              regex: '(?s)^(?:.*\n)?(?:[^#\n]*[;&|(`])?(?!\s*(?:(?:if|elif|while|until|then|else|do|!|\{|[A-Za-z_]\w*=\S*)\s+)*(?:echo|printf|[ef]?grep|rg|git)\s)(?:[^;&|(`#\n]*[^-\w;&|(`#\n])?(?:apt|apt-get|aptitude)["'']?\s(?:\\\n|[^;&|#\n])*?\b(?:(?:re)?install|build-dep)(?![-\w])'
     paths:
       include:
         - "**/.github/workflows/*.yml"
