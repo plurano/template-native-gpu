@@ -186,6 +186,7 @@ EOF2
     expect_run pass apt-get-grep-condition "$workflow" 'run: |' '  if grep -q "apt-get install" f; then true; fi'
     expect_run fail apt-get-folded-comment "$workflow" 'run: > # note' '  sudo apt-get' '  install b'
     expect_run fail apt-get-split-command "$workflow" 'run: |' '  sudo a"pt-get" install b'
+    expect_run fail apt-get-split-line "$workflow" 'run: |' $'  sudo apt-\\\n      get install b'
     expect_run fail apt-get-split-install "$workflow" 'run: >-' "  sudo apt-get in'stall' b"
     expect_run fail apt-get-substitution "$workflow" 'run: |' "  X=1 echo \"\$(sudo apt-get install b)\""
     expect_run fail apt-get-shell-string "$workflow" 'run: |' '  sudo bash -c "apt-get update && apt-get install b"'
@@ -198,7 +199,13 @@ EOF2
     expect_run fail apt-get-case "$workflow" 'run: |' "  case \"\$X\" in a) apt-get install b ;; esac"
     expect_run pass apt-get-echo-words "$workflow" 'run: echo apt-get install b'
     expect_run pass apt-get-printf-words "$workflow" 'run: |' '  printf "%s\n" apt-get install b'
-    expect_run pass apt-get-echo-expression "$workflow" "run: echo \"apt-get install \${{ matrix.b }}\""
+    expect_run pass apt-get-echo-path "$workflow" 'run: /bin/echo apt-get install b'
+    expect_run fail apt-get-unknown-echo-path "$workflow" 'run: /opt/x/echo apt-get install b'
+    # A step with a workflow expression is matched as text, so printed text is refused too.
+    expect_run fail apt-get-echo-expression "$workflow" "run: echo \"x; apt-get install \${{ matrix.b }}\""
+    expect_run pass apt-get-echo-env "$workflow" 'env:' "  B: \${{ matrix.b }}" "run: echo \"x; apt-get install \$B\""
+    expect_run fail apt-get-split-expression "$workflow" 'run: |' $'  sudo apt-\\\n      get install ${{ matrix.b }}'
+    expect_run pass apt-get-comment-expression "$workflow" 'run: |' '  # apt-get install b' "  true \${{ matrix.b }}"
     expect_run fail apt-get-assigned-expression "$workflow" "run: grep=1 sudo apt-get install \${{ matrix.b }}"
     expect_run pass apt-get-printed "$workflow" 'run: |' '  echo "apt-get install b"'
     expect_run pass apt-get-comment "$workflow" 'run: |' '  true # apt-get install b'
