@@ -201,6 +201,12 @@ EOF2
     expect_run pass apt-get-printf-words "$workflow" 'run: |' '  printf "%s\n" apt-get install b'
     expect_run pass apt-get-echo-path "$workflow" 'run: /bin/echo apt-get install b'
     expect_run fail apt-get-unknown-echo-path "$workflow" 'run: /opt/x/echo apt-get install b'
+    # A shell runs the text that a print command sends to it.
+    expect_run fail apt-get-piped-shell "$workflow" 'run: /bin/echo apt-get install b | sh'
+    expect_run fail apt-get-piped-sudo-shell "$workflow" 'run: |' '  echo apt-get install b |' '    sudo bash -e'
+    expect_run fail apt-get-eval "$workflow" 'run: |' "  eval \"\$(echo apt-get install b)\""
+    expect_run fail apt-get-shell-here-document "$workflow" 'run: |' '  bash <<EOF' '  apt-get install b' '  EOF'
+    expect_run pass apt-get-printed-pipe "$workflow" 'run: |' '  echo "apt-get install b" | tee notes.sh'
     # A step with a workflow expression is matched as text, so printed text is refused too.
     expect_run fail apt-get-echo-expression "$workflow" "run: echo \"x; apt-get install \${{ matrix.b }}\""
     expect_run pass apt-get-echo-env "$workflow" 'env:' "  B: \${{ matrix.b }}" "run: echo \"x; apt-get install \$B\""
