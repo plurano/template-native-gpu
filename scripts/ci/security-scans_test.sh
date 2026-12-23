@@ -185,6 +185,17 @@ EOF2
     expect_run pass apt-get-printf "$workflow" 'run: |' '  printf "%s\n" "apt-get install b"'
     expect_run pass apt-get-grep-condition "$workflow" 'run: |' '  if grep -q "apt-get install" f; then true; fi'
     expect_run fail apt-get-folded-comment "$workflow" 'run: > # note' '  sudo apt-get' '  install b'
+    expect_run fail apt-get-split-command "$workflow" 'run: |' '  sudo a"pt-get" install b'
+    expect_run fail apt-get-split-install "$workflow" 'run: >-' "  sudo apt-get in'stall' b"
+    expect_run fail apt-get-substitution "$workflow" 'run: |' '  X=1 echo "$(sudo apt-get install b)"'
+    expect_run fail apt-get-shell-string "$workflow" 'run: |' '  sudo bash -c "apt-get update && apt-get install b"'
+    expect_run fail apt-get-expression "$workflow" "run: sudo apt-get install \${{ matrix.b }}"
+    expect_run fail apt-get-after-expression "$workflow" 'run: |' "  echo \"\${{ a || 'x' }}\"; sudo apt-get install b"
+    expect_run pass apt-get-assigned-echo "$workflow" 'run: |' '  X=1 echo "apt-get install b"'
+    expect_run pass apt-get-folded-print "$workflow" 'run: >-' '  if grep -q' '  "apt-get install" f; then true; fi'
+    expect_run pass apt-get-here-document "$workflow" 'run: |' '  cat <<EOF' '  apt-get install b' '  EOF'
+    expect_run pass apt-update-expression "$workflow" 'run: |' "  sudo apt-get update # \${{ a }}" '  npm install b'
+    expect_run fail apt-get-case "$workflow" 'run: |' '  case "$X" in a) apt-get install b ;; esac'
     expect_run pass apt-get-printed "$workflow" 'run: |' '  echo "apt-get install b"'
     expect_run pass apt-get-comment "$workflow" 'run: |' '  true # apt-get install b'
     expect_run pass apt-next-key "$workflow" 'run: sudo apt-get update' 'id: npm install b'
