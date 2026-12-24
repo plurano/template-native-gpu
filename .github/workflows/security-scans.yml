@@ -32,7 +32,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y meson ninja-build pkg-config glslang-tools
-      - uses: github/codeql-action/init@0d579ffd059c29b07949a3cce3983f0780820c98 # v4.32.6
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: c-cpp
           config-file: ./.github/codeql-config.yml
@@ -40,7 +40,7 @@ jobs:
         run: |
           meson setup --werror build
           meson compile -C build
-      - uses: github/codeql-action/analyze@0d579ffd059c29b07949a3cce3983f0780820c98 # v4.32.6
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
 
   semgrep:
     name: semgrep
@@ -101,7 +101,7 @@ jobs:
       # SHA-pinning policy refuses.
       - name: trivy filesystem scan (SARIF)
         run: bash scripts/ci/trivy-scan.sh trivy.sarif
-      - uses: github/codeql-action/upload-sarif@0d579ffd059c29b07949a3cce3983f0780820c98 # v4.32.6
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with: { sarif_file: trivy.sarif }
 
   cargo-deny:
