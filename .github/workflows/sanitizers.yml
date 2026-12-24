@@ -17,10 +17,11 @@ jobs:
   asan-ubsan:
     name: ASan + UBSan
     runs-on: ubuntu-26.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/install-meson-deps
+        timeout-minutes: 15
       - name: Build + test (address,undefined)
         env:
           CC: clang
@@ -33,10 +34,11 @@ jobs:
   tsan:
     name: ThreadSanitizer
     runs-on: ubuntu-26.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/install-meson-deps
+        timeout-minutes: 15
       - name: Build + test (thread)
         env: { CC: clang, CXX: clang++ }
         run: |
@@ -47,10 +49,11 @@ jobs:
   fuzz-smoke:
     name: libFuzzer smoke
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/install-meson-deps
+        timeout-minutes: 15
       - name: Build fuzz targets
         env: { CC: clang, CXX: clang++ }
         run: |

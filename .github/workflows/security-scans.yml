@@ -22,16 +22,15 @@ jobs:
   codeql:
     name: CodeQL (C/C++)
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       security-events: write
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install build deps
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y meson ninja-build pkg-config glslang-tools
+        timeout-minutes: 15
+        run: sudo scripts/ci/apt-install.sh meson ninja-build pkg-config glslang-tools
       - uses: github/codeql-action/init@0d579ffd059c29b07949a3cce3983f0780820c98 # v4.32.6
         with:
           languages: c-cpp
