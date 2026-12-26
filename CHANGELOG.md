@@ -8,6 +8,15 @@ release-please maintains this file from Conventional Commits; the
 `changelog.d/` fragments are the human-readable staging area (see
 `changelog.d/README.md`).
 
+## [0.2.1](https://github.com/plurano/template-native-gpu/compare/v0.2.0...v0.2.1) (2026-12-26)
+
+
+### Fixed
+
+* **ci:** check .bestpractices.json release claims against the tags ([#81](https://github.com/plurano/template-native-gpu/issues/81)) ([1b86314](https://github.com/plurano/template-native-gpu/commit/1b863145142bac67936538679c06c5c4ae1140ac))
+* **ci:** judge only the newest check run per name in required-checks ([#76](https://github.com/plurano/template-native-gpu/issues/76)) ([981c1d4](https://github.com/plurano/template-native-gpu/commit/981c1d485ec82035962498f5c16f47ecece4e644))
+* **test:** keep example env setup portable to the Windows C runtime ([#80](https://github.com/plurano/template-native-gpu/issues/80)) ([27a56a7](https://github.com/plurano/template-native-gpu/commit/27a56a75639a452d3187fda6b50e439b0538ddf4))
+
 ## [0.2.0](https://github.com/golusoris/template-native-gpu/compare/v0.1.0...v0.2.0) (2026-11-15)
 
 
