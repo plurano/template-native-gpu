@@ -1,43 +1,119 @@
-site_name: PROJECT
-site_description: Native (C/C++) + GPU + FFmpeg-filter project
-# TEMPLATE: set your repo URL.
-repo_url: https://github.com/your-org/myproject
+---
+# SPDX-FileCopyrightText: 2026 lusoris <lusoris@pm.me>
+# SPDX-License-Identifier: EUPL-1.2
+site_name: template-native-gpu
+site_url: https://plurano.github.io/template-native-gpu/
+site_description: >-
+  A project template for native C and C++ code with GPU backends and FFmpeg
+  filters.
+repo_url: https://github.com/plurano/template-native-gpu
+repo_name: plurano/template-native-gpu
 edit_uri: edit/main/docs/
-copyright: "Copyright &copy; 2026 The PROJECT Authors — EUPL-1.2"
+docs_dir: docs
+site_dir: site
+strict: true
 
 theme:
   name: material
+  # Colours and fonts come from docs/stylesheets/site.css: `custom` hands the
+  # colours to it, and `font: false` stops the font download from Google Fonts.
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  font: false
   features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.tabs
     - navigation.sections
     - navigation.top
-    - content.code.copy
+    - search.suggest
     - search.highlight
-  palette:
-    - scheme: default
-      toggle: { icon: material/weather-night, name: dark mode }
-    - scheme: slate
-      toggle: { icon: material/weather-sunny, name: light mode }
+    - content.code.copy
+    - content.action.edit
+    - toc.follow
+  icon:
+    repo: fontawesome/brands/github
 
-markdown_extensions:
-  - admonition
-  - tables
-  - toc: { permalink: true }
-  - pymdownx.superfences
-  - pymdownx.highlight: { anchor_linenums: true }
-
-nav:
-  - Home: index.md
-  - Principles: principles.md
-  - Architecture: architecture/overview.md
-  - API:
-      - Interop ABI: api/interop-abi.md
-  - Development:
-      - Build & test: development/build.md
-      - ADR workflow: development/adr-workflow.md
-  - ADRs:
-      - Index: adr/README.md
+extra_css:
+  - stylesheets/site.css
 
 plugins:
   - search
 
-strict: true
+# Links to files the site does not hold go to the repository.
+hooks:
+  - tools/docs/repo_links.py
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - toc:
+      permalink: true
+      # Heading anchors as the forge writes them, so one link works on both.
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+
+validation:
+  nav:
+    omitted_files: info
+    not_found: warn
+  links:
+    not_found: warn
+    anchors: warn
+    unrecognized_links: warn
+
+exclude_docs: |
+  /requirements.in
+  /requirements.txt
+  /adr/0000-template.md
+
+nav:
+  - Home: index.md
+  - Start:
+      - Getting started: getting-started.md
+      - Use the template: use-the-template.md
+  - Guide:
+      - What's inside: whats-inside.md
+      - Architecture: architecture/overview.md
+      - Principles: principles.md
+  - Reference:
+      - Interop ABI: api/interop-abi.md
+      - Build and test: development/build.md
+      - ADR workflow: development/adr-workflow.md
+  - Decisions:
+      - Index: adr/README.md
+      - ADR-0001 Project genesis: adr/0001-project-genesis.md
+      - ADR-0002 Interop side-data ABI: adr/0002-interop-sidedata-abi.md
+      - ADR-0003 FFmpeg patch stack: adr/0003-ffmpeg-patch-stack.md
+      - ADR-0004 GPU backend dispatch: adr/0004-gpu-backend-dispatch.md
+      - ADR-0005 EUPL-1.2 licence: adr/0005-eupl-licence.md
+  - Status: roadmap.md
+
+copyright: "Code: EUPL-1.2. Documentation: CC-BY-SA-4.0. Bundled fonts: OFL-1.1."
