@@ -88,3 +88,32 @@ validation:
     not_found: warn
     anchors: warn
     unrecognized_links: warn
+
+exclude_docs: |
+  /requirements.in
+  /requirements.txt
+  /adr/0000-template.md
+
+nav:
+  - Home: index.md
+  - Start:
+      - Getting started: getting-started.md
+      - Use the template: use-the-template.md
+  - Guide:
+      - What's inside: whats-inside.md
+      - Architecture: architecture/overview.md
+      - Principles: principles.md
+  - Reference:
+      - Interop ABI: api/interop-abi.md
+      - Build and test: development/build.md
+      - ADR workflow: development/adr-workflow.md
+  - Decisions:
+      - Index: adr/README.md
+      - ADR-0001 Project genesis: adr/0001-project-genesis.md
+      - ADR-0002 Interop side-data ABI: adr/0002-interop-sidedata-abi.md
+      - ADR-0003 FFmpeg patch stack: adr/0003-ffmpeg-patch-stack.md
+      - ADR-0004 GPU backend dispatch: adr/0004-gpu-backend-dispatch.md
+      - ADR-0005 EUPL-1.2 licence: adr/0005-eupl-licence.md
+  - Status: roadmap.md
+
+copyright: "Code: EUPL-1.2. Documentation: CC-BY-SA-4.0. Bundled fonts: OFL-1.1."

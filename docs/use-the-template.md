@@ -1,0 +1,85 @@
+# Use the template
+
+Begin a new project by creating a repository from `plurano/template-native-gpu`
+on GitHub (or cloning it and pointing `origin` at your new remote), then run a
+case-preserving rename across file contents and paths.
+
+## Clone the repository
+
+```bash
+git clone https://github.com/plurano/template-native-gpu.git myproject
+cd myproject
+```
+
+If you used GitHub's **Use this template** button, clone your new repository
+directly instead.
+
+## Placeholder scheme
+
+Rename these identifiers consistently across the tree. Mind the case forms
+(`project`, `PROJECT`, `Proj`, `PROJ`):
+
+| Placeholder | Meaning | Example real value |
+| --- | --- | --- |
+| `project` | Library and product name, lowercase (directories, soname, pkg-config) | `pelorus` |
+| `PROJECT` | The same name in prose and display form | `Pelorus` |
+| `libproject` | The shared core library directory and `lib<name>.so` | `libpelorus` |
+| `proj_` | C function and type prefix (`proj_blob_pack`, `ProjSideData`) | `pel_` / `Pelorus...` |
+| `PROJ_` | C macro prefix (`PROJ_OK`, `PROJ_ABI_MINOR`) | `PEL_` / `PELORUS_` |
+| `myproject` | The repository and binary name in docs, CI and deploy manifests | `vmafx` |
+| `your-org` | The GitHub organisation or owner | `plurano` |
+
+## Rename steps
+
+1. **Inspect matches before editing.** The sweep touches both file contents and
+   directory or header paths:
+
+   ```bash
+   grep -rl 'project\|PROJECT\|libproject\|proj_\|PROJ_' . --exclude-dir=.git
+   ```
+
+2. **Replace contents and move paths.** Substitute each case form (`project`,
+   `PROJECT`, `Proj`, `PROJ`, `libproject`, `proj_`, `PROJ_`), then move
+   `libproject/`, `libproject/include/project/` and the FFmpeg filter names
+   with `git mv`.
+
+3. **Regenerate the side-data UUID.** Run `uuidgen` and replace both the
+   comment and the 16-byte array in
+   [`libproject/include/project/interop.h`][interop-h] and
+   [`libproject/src/interop.c`](../libproject/src/interop.c) so your
+   `AV_FRAME_DATA_SEI_UNREGISTERED` payloads never collide with another
+   project's frames.
+
+4. **Replace the documentation site configuration.**
+   [`mkdocs.yml`](../mkdocs.yml) currently holds the values of this template's
+   own site rather than placeholder tokens. In `mkdocs.yml`, replace the site
+   name (`site_name`), description (`site_description`), address (`site_url`),
+   repository (`repo_url` and `repo_name`) and `nav`.
+
+5. **Update repository, chart and contact metadata.** Replace `your-org`,
+   `myproject`, funding handles, copyright lines and contact details across
+   [`.github/`](../.github/), [`SECURITY.md`](../SECURITY.md),
+   [`GOVERNANCE.md`](../GOVERNANCE.md), [`MAINTAINERS.md`](../MAINTAINERS.md),
+   [`REUSE.toml`](../REUSE.toml) and [`deploy/helm/`](../deploy/helm/).
+
+6. **Choose your code layout.** Keep the minimal root build as-is, or promote
+   `examples/full-gpu-matrix/core/` to a top-level `core/` directory as
+   described in [`examples/full-gpu-matrix/README.md`][matrix-readme]. Replace
+   the trivial `scale` kernel and `proj_hello_mean` function with your domain
+   compute.
+
+[interop-h]: ../libproject/include/project/interop.h
+[matrix-readme]: ../examples/full-gpu-matrix/README.md
+
+## Private vulnerability reporting
+
+Enable private vulnerability reporting in the new repository's security
+settings after creation. GitHub does not copy repository settings from a
+template repository, and [`SECURITY.md`](../SECURITY.md) names private
+vulnerability reporting as the sole disclosure channel.
+
+GitHub offers private vulnerability reporting on public repositories only. If
+your new repository is private, replace the reporting channel in
+[`SECURITY.md`](../SECURITY.md) and the `Security disclosure` link in
+[`.github/ISSUE_TEMPLATE/config.yml`](../.github/ISSUE_TEMPLATE/config.yml)
+with a security contact you control.

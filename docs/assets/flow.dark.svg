@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 288" role="img" aria-labelledby="flow-dark-title" font-family="Inter, ui-sans-serif, sans-serif">
+  <title id="flow-dark-title">Template data flow: FFmpeg Vulkan filter with append-only interop ABI, and multi-backend GPU dispatch with -ENOSYS stubs</title>
+  <defs>
+    <marker id="arrow-dark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82f6"/>
+    </marker>
+  </defs>
+
+  <!-- Connectors -->
+  <g fill="none" stroke="#3b82f6" stroke-width="2">
+    <path d="M 212 56 L 262 56" marker-end="url(#arrow-dark)"/>
+    <path d="M 472 56 L 536 56" marker-end="url(#arrow-dark)"/>
+    <path d="M 212 197 L 254 197" marker-end="url(#arrow-dark)"/>
+    <path d="M 435.2 175 L 452 152 L 536 152" marker-end="url(#arrow-dark)"/>
+    <path d="M 435.2 219 L 452 242 L 536 242" marker-end="url(#arrow-dark)"/>
+  </g>
+
+  <!-- Row 1: Minimal seed and FFmpeg filter -->
+  <rect x="12" y="24" width="200" height="64" rx="8" fill="#111a35" stroke="#06b6d4" stroke-width="2"/>
+  <text x="112" y="51" font-size="14" fill="#e2e8f0" text-anchor="middle">FFmpeg AVFrame</text>
+  <text x="112" y="71" font-size="14" fill="#e2e8f0" text-anchor="middle">in Vulkan VRAM</text>
+
+  <rect x="264" y="24" width="208" height="64" rx="8" fill="#111a35" stroke="#3b82f6" stroke-width="2"/>
+  <text x="368" y="51" font-size="14" fill="#e2e8f0" text-anchor="middle">vf_project_vulkan</text>
+  <text x="368" y="71" font-size="14" fill="#e2e8f0" text-anchor="middle">compute + SEI pack</text>
+
+  <rect x="538" y="24" width="210" height="64" rx="8" fill="#111a35" stroke="#3b82f6" stroke-width="2"/>
+  <text x="643" y="51" font-size="14" fill="#e2e8f0" text-anchor="middle">libproject ABI</text>
+  <text x="643" y="71" font-size="14" fill="#e2e8f0" text-anchor="middle">append-only reader</text>
+
+  <!-- Row 2: Full GPU matrix -->
+  <rect x="12" y="165" width="200" height="64" rx="8" fill="#111a35" stroke="#06b6d4" stroke-width="2"/>
+  <text x="112" y="192" font-size="14" fill="#e2e8f0" text-anchor="middle">Host dispatch call</text>
+  <text x="112" y="212" font-size="14" fill="#e2e8f0" text-anchor="middle">env strategy pick</text>
+
+  <polygon points="368,142 480,197 368,252 256,197" fill="#111a35" stroke="#8b5cf6" stroke-width="2"/>
+  <text x="368" y="192" font-size="14" fill="#e2e8f0" text-anchor="middle">Backend SDK</text>
+  <text x="368" y="212" font-size="14" fill="#e2e8f0" text-anchor="middle">enabled?</text>
+
+  <rect x="468" y="140" width="42" height="24" rx="6" fill="#111a35" stroke="#8b5cf6" stroke-width="1.5"/>
+  <text x="489" y="157" font-size="14" fill="#e2e8f0" text-anchor="middle">yes</text>
+
+  <rect x="468" y="230" width="42" height="24" rx="6" fill="#111a35" stroke="#8b5cf6" stroke-width="1.5"/>
+  <text x="489" y="247" font-size="14" fill="#e2e8f0" text-anchor="middle">no</text>
+
+  <rect x="538" y="110" width="210" height="84" rx="8" fill="#111a35" stroke="#3b82f6" stroke-width="2"/>
+  <text x="643" y="136" font-size="14" fill="#e2e8f0" text-anchor="middle">Device kernel runs</text>
+  <text x="643" y="156" font-size="14" fill="#e2e8f0" text-anchor="middle">CUDA, HIP, Metal,</text>
+  <text x="643" y="176" font-size="14" fill="#e2e8f0" text-anchor="middle">SYCL or Vulkan</text>
+
+  <rect x="538" y="210" width="210" height="64" rx="8" fill="#111a35" stroke="#3b82f6" stroke-width="2"/>
+  <text x="643" y="237" font-size="14" fill="#e2e8f0" text-anchor="middle">stubs.c returns</text>
+  <text x="643" y="257" font-size="14" fill="#e2e8f0" text-anchor="middle">-ENOSYS without SDK</text>
+</svg>
