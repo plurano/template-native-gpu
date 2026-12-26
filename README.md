@@ -3,27 +3,17 @@
 
 # template-native-gpu
 
-<p>
-  <!-- 1 release -->
-  <a href="https://github.com/plurano/template-native-gpu/releases"><img src="https://img.shields.io/github/v/release/plurano/template-native-gpu?style=for-the-badge&labelColor=111a35" alt="Release 0.2.0"></a>
-  <!-- 2 CI -->
-  <a href="https://github.com/plurano/template-native-gpu/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/plurano/template-native-gpu/ci.yml?branch=main&label=CI&style=for-the-badge&labelColor=111a35" alt="CI"></a>
-  <!-- 3 security -->
-  <a href="https://github.com/plurano/template-native-gpu/actions/workflows/security-scans.yml"><img src="https://img.shields.io/github/actions/workflow/status/plurano/template-native-gpu/security-scans.yml?branch=main&label=security&style=for-the-badge&labelColor=111a35" alt="Security scans"></a>
-  <a href="https://www.bestpractices.dev/projects/16159"><img src="https://img.shields.io/cii/level/16159?label=OpenSSF%20Best%20Practices&style=for-the-badge&labelColor=111a35" alt="OpenSSF Best Practices"></a>
-  <!-- 4 standards -->
-  <a href="AGENTS.md"><img src="https://img.shields.io/badge/standards-HISS_adopted-06b6d4?style=for-the-badge&labelColor=111a35" alt="Standards: HISS adopted"></a>
-  <!-- 5 licence -->
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-EUPL--1.2-3b82f6?style=for-the-badge&labelColor=111a35" alt="Licence: EUPL-1.2"></a>
-</p>
+A project template for native C and C++ code, GPU backends and FFmpeg filters.
 
-**Project template for native C and C++ code, GPU backends and FFmpeg filters.**
+[![Latest release](https://img.shields.io/github/v/release/plurano/template-native-gpu?style=for-the-badge&labelColor=111a35)](https://github.com/plurano/template-native-gpu/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/plurano/template-native-gpu/ci.yml?branch=main&label=CI&style=for-the-badge&labelColor=111a35)](https://github.com/plurano/template-native-gpu/actions/workflows/ci.yml)
+[![Licence: EUPL-1.2](https://img.shields.io/badge/licence-EUPL--1.2-3b82f6?style=for-the-badge&labelColor=111a35)](LICENSE)
 
 [Documentation](https://plurano.github.io/template-native-gpu/) · [Releases](https://github.com/plurano/template-native-gpu/releases) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Support](SUPPORT.md)
 
 </div>
 
-For people who start such a project and want the build, tests, checks and docs
+It is for people who start such a project and want the build, tests, checks and docs
 in place on day one.
 
 > **Status (release [0.2.0](https://github.com/plurano/template-native-gpu/releases)):**
@@ -73,7 +63,7 @@ replace the site settings in `mkdocs.yml`; see
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'ui-sans-serif, Segoe UI, Helvetica, Arial, sans-serif', 'fontSize': '15px', 'primaryColor': '#111a35', 'primaryTextColor': '#e2e8f0', 'primaryBorderColor': '#3b82f6', 'lineColor': '#3b82f6', 'edgeLabelBackground': '#111a35', 'tertiaryColor': '#0b1020'}}}%%
-flowchart LR
+flowchart TD
   classDef input fill:#0b1020,stroke:#06b6d4,stroke-width:2px,color:#e2e8f0
   classDef step fill:#111a35,stroke:#3b82f6,stroke-width:2px,color:#e2e8f0
   classDef decide fill:#111a35,stroke:#8b5cf6,stroke-width:2px,color:#e2e8f0
@@ -134,6 +124,13 @@ make verify-all
 [`REUSE.toml`](REUSE.toml) maps every file to its licence and `reuse lint`
 verifies it; licence texts are in [`LICENSES/`](LICENSES/). See also
 [NOTICE](NOTICE) and [ADR-0005](docs/adr/0005-eupl-licence.md).
+
+## Further checks
+
+<!-- markdownlint-disable MD013 -->
+[![Security](https://img.shields.io/github/actions/workflow/status/plurano/template-native-gpu/security-scans.yml?branch=main&label=Security&style=for-the-badge&labelColor=111a35)](https://github.com/plurano/template-native-gpu/actions/workflows/security-scans.yml)
+[![OpenSSF Best Practices](https://img.shields.io/cii/level/16159?label=OpenSSF%20Best%20Practices&style=for-the-badge&labelColor=111a35)](https://www.bestpractices.dev/projects/16159)
+<!-- markdownlint-enable MD013 -->
 
 ## Governance
 
