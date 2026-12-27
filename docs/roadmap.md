@@ -6,6 +6,8 @@ Current release: [0.2.0][releases] (see [`CHANGELOG.md`](../CHANGELOG.md)).
 
 ## Landed
 
+This list describes `main`, which can be ahead of the current release.
+
 - [x] **Minimal seed** — `libproject` append-only side-data interop ABI,
   `proj_hello_mean` reference function, Vulkan reference compute shader
   (`libproject/shaders/project.comp`), and the cumulative FFmpeg `n8.1.1`

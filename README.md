@@ -90,7 +90,7 @@ flowchart TD
 | [Interop ABI](https://plurano.github.io/template-native-gpu/api/interop-abi/) | How does the append-only `ProjSideData` blob evolve across versions? |
 | [Build and test](https://plurano.github.io/template-native-gpu/development/build/) | How do I enable CUDA, HIP, Metal, SYCL, sanitizers or the FFmpeg patch build? |
 | [Decisions](https://plurano.github.io/template-native-gpu/adr/) | Why were these ABI, patch-stack, GPU-stub and licence choices made? |
-| [Status](https://plurano.github.io/template-native-gpu/roadmap/) | What has landed in 0.2.0 and what is left to downstream projects? |
+| [Status](https://plurano.github.io/template-native-gpu/roadmap/) | What has landed on `main` and what is left to downstream projects? |
 
 ## The name
 

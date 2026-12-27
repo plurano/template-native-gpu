@@ -38,8 +38,9 @@ meson test -C build
 [0.2.0](https://github.com/plurano/template-native-gpu/releases). CI builds and
 tests the minimal seed, the FFmpeg `n8.1.1` patches and the GPU dispatch layer.
 It runs nothing on a GPU: CUDA, HIP and SYCL are tested as stubs, Metal is
-compiled on macOS, and the Vulkan shaders are compiled only. The compute is
-deliberately trivial for you to replace. See [Status](roadmap.md).
+compiled on macOS, the Vulkan reference shader is compiled only, and the FFmpeg
+filter runs on Mesa's software Vulkan device. The compute is deliberately
+trivial for you to replace. See [Status](roadmap.md).
 
 ## Start here
 
