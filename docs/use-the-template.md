@@ -85,7 +85,8 @@ Rename these identifiers consistently across the tree. Mind the case forms
 
 Every push to `main` builds the documentation site and publishes it to GitHub
 Pages. GitHub does not copy the Pages setting to a new repository, so the
-publish job fails until you choose one of these.
+publish job, and `required-checks` with it, fails on `main` until you choose one
+of these.
 
 - **Publish the site.** Open the repository settings, go to **Pages** and set
   the source to **GitHub Actions**.
