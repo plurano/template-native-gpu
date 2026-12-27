@@ -12,8 +12,9 @@ name: Docs publish
 permissions:
   contents: read
 
-# Runs on main go one after the other and are not stopped, so an older site
-# never replaces a newer one.
+# Runs go one after the other, and each builds the branch as it is then. GitHub
+# does not promise their order, so even a late or repeated run publishes the
+# newest site.
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -27,6 +28,7 @@ jobs:
       # yamllint disable-line rule:line-length
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          ref: ${{ github.ref_name }}
           persist-credentials: false
       # yamllint disable-line rule:line-length
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0

@@ -4,6 +4,7 @@
 # template-native-gpu
 
 A project template for native C and C++ code, GPU backends and FFmpeg filters.
+For people who want the build, tests, checks and docs in place on day one.
 
 [![Latest release](https://img.shields.io/github/v/release/plurano/template-native-gpu?style=for-the-badge&labelColor=111a35)](https://github.com/plurano/template-native-gpu/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/plurano/template-native-gpu/ci.yml?branch=main&label=CI&style=for-the-badge&labelColor=111a35)](https://github.com/plurano/template-native-gpu/actions/workflows/ci.yml)
@@ -12,9 +13,6 @@ A project template for native C and C++ code, GPU backends and FFmpeg filters.
 [Documentation](https://plurano.github.io/template-native-gpu/) · [Releases](https://github.com/plurano/template-native-gpu/releases) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Support](SUPPORT.md)
 
 </div>
-
-It is for people who start such a project and want the build, tests, checks and docs
-in place on day one.
 
 > **Status of `main`:** a [release](https://github.com/plurano/template-native-gpu/releases) can be behind it.
 > Release 0.2.0 has only a placeholder for the FFmpeg patch.
@@ -37,7 +35,7 @@ and passes tests without a GPU or GPU SDK installed.
 
 ## Start
 
-Needs `meson`, `ninja`, C11/C++20 compilers, `pkg-config` and
+Needs `meson` 0.63 or newer, `ninja`, C11/C++20 compilers, `pkg-config` and
 `glslangValidator` (no GPU, no GPU SDK). On macOS the second line also needs
 Xcode, or `-Denable_metal=disabled`:
 
