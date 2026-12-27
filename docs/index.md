@@ -39,8 +39,9 @@ meson test -C build
 tests the minimal seed, the FFmpeg `n8.1.1` patches and the GPU dispatch layer.
 It runs nothing on a GPU: CUDA, HIP and SYCL are tested as stubs, Metal is
 compiled on macOS, the Vulkan reference shader is compiled only, and the FFmpeg
-filter runs on Mesa's software Vulkan device. The compute is deliberately
-trivial for you to replace. See [Status](roadmap.md).
+filter runs on Mesa's software Vulkan device. With its SDK enabled, only SYCL
+runs a kernel; the CUDA, HIP and Metal code returns `-ENOSYS` until you add the
+driver calls. The compute is deliberately trivial for you to replace. See [Status](roadmap.md).
 
 ## Start here
 

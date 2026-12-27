@@ -20,9 +20,11 @@ in place on day one.
 > CI builds and tests `libproject` (append-only side-data ABI), the FFmpeg
 > `n8.1.1` Vulkan filter patches and the GPU dispatch layer.
 > Nothing runs on a GPU there: CUDA, HIP and SYCL are tested as stubs, Metal
-> is compiled on macOS, and the Vulkan reference shader is compiled only. The
-> compute is deliberately trivial (a `scale` kernel, a `mean` function) for you
-> to replace, and there are no prebuilt packages.
+> is compiled on macOS, and the Vulkan reference shader is compiled only.
+> With its SDK enabled, only SYCL runs a kernel; the CUDA, HIP and Metal code
+> returns `-ENOSYS` until you add the driver calls. The compute is deliberately
+> trivial (a `scale` kernel, a `mean` function) for you to replace, and there
+> are no prebuilt library packages.
 
 ## Why
 
@@ -74,7 +76,7 @@ flowchart TD
   B --> C["libproject ABI<br/>append-only reader"]:::step
 
   D["Host dispatch call<br/>env strategy pick"]:::input --> E{"Backend SDK<br/>enabled?"}:::decide
-  E -->|yes| F["Device kernel runs<br/>CUDA, HIP, Metal<br/>or SYCL"]:::step
+  E -->|yes| F["SYCL runs a kernel<br/>CUDA, HIP and Metal<br/>wait for your code"]:::step
   E -->|no| G["stubs.c returns<br/>-ENOSYS without SDK"]:::step
 ```
 

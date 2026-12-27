@@ -59,7 +59,9 @@ Fail:               0
 ```
 
 A disabled CUDA, HIP, Metal or SYCL backend links its `stubs.c` translation
-unit, which returns `-ENOSYS`. Vulkan has no host backend here: the build only
+unit, which returns `-ENOSYS`. An enabled SYCL backend runs its kernel. The
+enabled CUDA, HIP and Metal code still returns `-ENOSYS` until you add the
+driver calls. Vulkan has no host backend here: the build only
 compiles its reference shader. The tests `gpu-dispatch` and
 `sycl-dispatch-strategy` cover the `PROJ_<BACKEND>_DISPATCH` parser, once-only
 environment snapshot, picture pool and SYCL strategy selector.
