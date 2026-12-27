@@ -10,7 +10,16 @@ FFmpeg. REUSE.toml maps every file to its licence; texts are in LICENSES/.
 Third-party components
 ================================================================================
 
-This template ships no third-party code by default. When you vendor a
+The documentation site ships two typefaces, cut down to the characters it needs:
+
+  - Inter 4.1 — OFL-1.1 — see docs/assets/fonts/inter/LICENSE.txt
+    Source: https://github.com/rsms/inter
+    Used in: docs/assets/fonts/inter/
+  - JetBrains Mono 2.304 — OFL-1.1 — see docs/assets/fonts/jetbrains-mono/OFL.txt
+    Source: https://github.com/JetBrains/JetBrainsMono
+    Used in: docs/assets/fonts/jetbrains-mono/
+
+This template ships no other third-party code by default. When you vendor a
 dependency or redistribute a third-party model/asset, record it here and add its
 license text under LICENSES/ as <SPDX-id>.txt (REUSE allows only licence texts
 there) plus a REUSE.toml table for its paths, per the attribution requirements
