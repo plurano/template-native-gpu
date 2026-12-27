@@ -16,7 +16,8 @@ A project template for native C and C++ code, GPU backends and FFmpeg filters.
 It is for people who start such a project and want the build, tests, checks and docs
 in place on day one.
 
-> **Status (release [0.2.0](https://github.com/plurano/template-native-gpu/releases)):**
+> **Status of `main`:** a [release](https://github.com/plurano/template-native-gpu/releases) can be behind it.
+> Release 0.2.0 has only a placeholder for the FFmpeg patch.
 > CI builds and tests `libproject` (append-only side-data ABI), the FFmpeg
 > `n8.1.1` Vulkan filter patches and the GPU dispatch layer.
 > Nothing runs on a GPU there: CUDA, HIP and SYCL are tested as stubs, Metal

@@ -150,7 +150,7 @@ def refuse_other_hosts(html, name):
 
 
 def on_post_page(output, page, config):  # pylint: disable=unused-argument
-    """Keep every built page free of requests to another host."""
+    """Refuse media and scripts from another host and drop the repository facts."""
     refuse_other_hosts(output, page.file.src_uri)
     return without_repository_facts(output)
 

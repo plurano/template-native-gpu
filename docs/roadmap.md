@@ -1,6 +1,7 @@
 # Status
 
-Current release: [0.2.0][releases] (see [`CHANGELOG.md`](../CHANGELOG.md)).
+The [releases][releases] and [`CHANGELOG.md`](../CHANGELOG.md) say what is out.
+Release 0.2.0 has only a placeholder for the FFmpeg patch.
 
 [releases]: https://github.com/plurano/template-native-gpu/releases
 

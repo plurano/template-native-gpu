@@ -41,7 +41,9 @@ Rename these identifiers consistently across the tree. Mind the case forms
 2. **Replace contents and move paths.** Substitute each case form (`project`,
    `PROJECT`, `Proj`, `PROJ`, `libproject`, `proj_`, `PROJ_`), then move
    `libproject/`, `libproject/include/project/` and the FFmpeg filter names
-   with `git mv`.
+   with `git mv`. Keep the Meson function `project()` and the method
+   `meson.project_version()`: in the first, change only the name string. Then
+   run both builds again.
 
 3. **Regenerate the side-data UUID.** Run `uuidgen`. Replace the UUID in the
    comment of [`libproject/include/project/interop.h`][interop-h], and the
