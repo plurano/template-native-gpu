@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class RenameGuideTest(unittest.TestCase):
     def test_library_paths(self):
+        """Apply the guide moves in order and compare every path with the content substitution."""
         guide = (ROOT / "docs/use-the-template.md").read_text(encoding="utf-8")
         moves = [line.split()[2:] for line in guide.splitlines() if line.strip().startswith("git mv ")]
         paths = [path for path in (ROOT / "libproject").rglob("*") if path.is_file()]
