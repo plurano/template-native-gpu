@@ -1,0 +1,1 @@
+- Pull requests build the documentation as a site in strict mode, with its own theme and bundled fonts, so a dead link fails the check.
