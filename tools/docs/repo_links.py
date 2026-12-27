@@ -10,11 +10,15 @@ one. A link whose target does not exist stays as it is, so `mkdocs build
 --strict` still refuses it, and so it does with a missing picture. A page or a
 style sheet that loads a file from another host stops the build: every
 reader's browser would call that host.
+
+The check reads addresses written in the built files. It does not see a request
+that a script makes while a page is open, so review a new script, theme or theme
+feature for such requests by hand.
 """
 
 import posixpath
 import re
-from html import unescape
+from html import escape, unescape
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
@@ -228,6 +232,16 @@ def _first_attributes(attrs):
     return first
 
 
+_XML_SECTION = re.compile(r"<\?.*?\?>|<!--.*?-->|<!\[CDATA\[(.*?)\]\]>", re.DOTALL)
+
+
+def _svg_text(match):
+    """Return an XML section the way a browser reads it: CDATA is plain text."""
+    if match.group().startswith("<?"):
+        return match.group()
+    return escape(match.group(1) or "", quote=False)
+
+
 class _Loads(HTMLParser):
     """Collects the addresses a page loads as soon as it opens."""
 
@@ -237,6 +251,11 @@ class _Loads(HTMLParser):
         self.addresses = []
         self.inner_page = ""
         self.in_style = False
+
+    def feed_svg(self, svg):
+        """Read an SVG file, where the text of a style element is not raw."""
+        self.CDATA_CONTENT_ELEMENTS = ()  # pylint: disable=invalid-name
+        self.feed(_XML_SECTION.sub(_svg_text, svg))
 
     def handle_starttag(self, tag, attrs):
         """Collect the addresses in the attributes of one element."""
@@ -294,10 +313,10 @@ def _refuse(addresses, name):
             raise ValueError(f"{name} loads {address.strip()}; keep the file under docs/")
 
 
-def refuse_other_hosts(html, name):
+def refuse_other_hosts(html, name, svg=False):
     """Raise ValueError when the page called name loads a file from another host."""
     loads = _Loads()
-    loads.feed(html)
+    (loads.feed_svg if svg else loads.feed)(html)
     loads.close()
     if loads.inner_page:
         raise ValueError(f"{name} loads another page through <{loads.inner_page}>; link that page instead")
@@ -327,4 +346,4 @@ def on_post_build(config):
         if suffix == ".css":
             _refuse(_css_addresses(path.read_text(encoding="utf-8")), name)
         elif suffix in (".html", ".svg"):
-            refuse_other_hosts(path.read_text(encoding="utf-8"), name)
+            refuse_other_hosts(path.read_text(encoding="utf-8"), name, svg=suffix == ".svg")

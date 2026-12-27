@@ -69,8 +69,9 @@ For the container view and data plane, read
   SYCL).
 - **AI agents** ([`AGENTS.md`](../AGENTS.md) and [`.claude/`](../.claude/)):
   per-backend reviewer agents, hooks (`block-unsafe-bash`,
-  `auto-format-on-edit`, `docs-drift-warn`), skills (`add-gpu-backend`,
-  `new-adr`, `render-changelog`, `cut-release`), and a least-privilege
+  `auto-format-on-edit`, `docs-drift-warn`, `session-start`, `stop`), skills
+  (`add-gpu-backend`, `new-adr`, `render-changelog`, `cut-release`,
+  `adhd-format`, `caveman`, `social-text`), and a least-privilege
   `settings.json` allowlist.
 
 ## The two load-bearing patterns

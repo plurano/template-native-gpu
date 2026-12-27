@@ -337,6 +337,8 @@ class OtherHostsTest(unittest.TestCase):
         local_svg = (
             '<?xml version="1.0"?><?xml-stylesheet type="text/css" href="site.css"?>'
             "<svg><style/><svg:text>url(https://example.org/x.png)</svg:text>"
+            "<style><![CDATA[a > b { fill: url(#icon) }]]></style>"
+            '<!-- <![CDATA[ --><desc><![CDATA[<image href="https://example.org/x.png"/>]]></desc>'
             '<svg:image href="x.png"/><svg:use href="#icon"/></svg>'
         )
         local_html = '<!doctype html><link rel="stylesheet" href="../assets/site.css"><img src="../assets/x.svg">'
@@ -355,6 +357,10 @@ class OtherHostsTest(unittest.TestCase):
                 '<svg:svg><svg:image href="https://example.org/x.png"/></svg:svg>',
                 '<svg:svg><svg:use xlink:href="https://example.org/x.svg#a"/></svg:svg>',
                 '<svg:svg><svg:style>@import "https://example.org/x.css";</svg:style></svg:svg>',
+                '<svg:svg><svg:style><![CDATA[a > b {} @import "https://example.org/x.css";]]></svg:style></svg:svg>',
+                '<svg><style><![CDATA[@import "https://example.org/x.css";]]></style></svg>',
+                "<svg><style>@import &quot;https&#58;//example.org/x.css&quot;;</style></svg>",
+                '<svg><style>@import <!-- <![CDATA[ -->"https://example.org/x.css";</style></svg>',
             ):
                 svg.write_text(bad_svg, encoding="utf-8")
                 with self.subTest(bad_svg), self.assertRaisesRegex(ValueError, "assets/diagram.svg loads"):

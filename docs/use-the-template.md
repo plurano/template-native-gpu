@@ -40,8 +40,8 @@ Rename these identifiers consistently across the tree. Mind the case forms
 
 2. **Replace contents and move paths.** Substitute each case form (`project`,
    `PROJECT`, `Proj`, `PROJ`, `libproject`, `proj_`, `PROJ_`), then move
-   `libproject/`, `libproject/include/project/` and the FFmpeg filter names
-   with `git mv`. Keep the Meson functions `project()` and
+   `libproject/`, `libproject/include/project/`, `deploy/helm/project/` and the
+   FFmpeg filter names with `git mv`. Keep the Meson functions `project()` and
    `add_project_arguments()` and the method `meson.project_version()`: in
    `project()`, change only the name string. Then run both builds again.
 
@@ -64,7 +64,9 @@ Rename these identifiers consistently across the tree. Mind the case forms
    `plurano/template-native-gpu` and `plurano.github.io/template-native-gpu` in
    the badges and links of [`README.md`](../README.md), in
    [`docs/index.md`](index.md), [`docs/roadmap.md`](roadmap.md) and
-   [`.bestpractices.json`](../.bestpractices.json).
+   [`.bestpractices.json`](../.bestpractices.json). The OpenSSF badge in
+   `README.md` belongs to this template: remove it, or put your own project
+   number in its two addresses.
 
 6. **Update repository, chart and contact metadata.** Replace `your-org`,
    `myproject`, funding handles, copyright lines and contact details across

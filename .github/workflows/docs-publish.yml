@@ -36,6 +36,8 @@ jobs:
           python-version: '3.14.11'
       - name: Install MkDocs Material
         run: pip install --require-hashes -r docs/requirements.txt
+      - name: Test the link hook
+        run: python3 -m unittest discover -s tools/docs
       - name: Build the site
         run: mkdocs build --strict
       # yamllint disable-line rule:line-length
