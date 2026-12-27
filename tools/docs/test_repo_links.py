@@ -298,6 +298,72 @@ class OtherHostsTest(unittest.TestCase):
                 with self.subTest(css), self.assertRaisesRegex(ValueError, "assets/site.css loads //example.org/x;"):
                     on_post_build({"site_dir": folder})
 
+    def test_duplicate_attributes_keep_the_first_value(self):
+        """A duplicate attribute cannot hide an earlier address or relation from the check."""
+        for html in (
+            '<link rel="stylesheet" href="https://example.org/x.css" href="assets/x.css">',
+            '<link rel="stylesheet" href="https://example.org/x.css" href="">',
+            '<link rel="stylesheet" rel="canonical" href="https://example.org/x.css">',
+            '<meta http-equiv="Refresh" http-equiv="content-type" content="0; url=https://example.org/">',
+        ):
+            with self.subTest(html), self.assertRaisesRegex(ValueError, "guide.md loads"):
+                on_post_page(html, page=PAGE, config=None)
+        for html in (
+            '<link rel="stylesheet" href="assets/x.css" href="https://example.org/x.css">',
+            '<link rel="stylesheet" href="" href="https://example.org/x.css">',
+            '<link rel="canonical" rel="stylesheet" href="https://example.org/guide/">',
+            '<meta http-equiv="content-type" http-equiv="Refresh" content="0; url=https://example.org/">',
+        ):
+            with self.subTest(html):
+                self.assertEqual(on_post_page(html, page=PAGE, config=None), html)
+
+    def test_self_closing_style_tag_is_checked(self):
+        """A slash on an HTML style tag does not close the element before its rules."""
+        for html in (
+            '<style/>@import "https://example.org/x.css";</style>',
+            '<style type="text/css"/>@import url(//example.org/x.css);</style>',
+        ):
+            with self.subTest(html), self.assertRaisesRegex(ValueError, "guide.md loads"):
+                on_post_page(html, page=PAGE, config=None)
+        for html in (
+            '<style>@import "assets/x.css";</style>',
+            '<style/>@import "assets/x.css";</style><p>url(https://example.org/x.png)</p>',
+        ):
+            with self.subTest(html):
+                self.assertEqual(on_post_page(html, page=PAGE, config=None), html)
+
+    def test_pages_and_svgs_of_the_site_are_checked(self):
+        """Built HTML and SVG files are checked, including xml-stylesheet and prefixed tags."""
+        local_svg = (
+            '<?xml version="1.0"?><?xml-stylesheet type="text/css" href="site.css"?>'
+            "<svg><style/><svg:text>url(https://example.org/x.png)</svg:text>"
+            '<svg:image href="x.png"/><svg:use href="#icon"/></svg>'
+        )
+        local_html = '<!doctype html><link rel="stylesheet" href="../assets/site.css"><img src="../assets/x.svg">'
+        with tempfile.TemporaryDirectory() as folder:
+            svg = Path(folder) / "assets" / "diagram.svg"
+            page = Path(folder) / "raw" / "page.html"
+            svg.parent.mkdir()
+            page.parent.mkdir()
+            svg.write_text(local_svg, encoding="utf-8")
+            page.write_text(local_html, encoding="utf-8")
+            on_post_build({"site_dir": folder})
+            for bad_svg in (
+                '<?xml-stylesheet href="https://example.org/x.css"?><svg/>',
+                '<?xml-stylesheet type="text/css" href="https&#58;//example.org/x.css"?><svg/>',
+                '<?xml-stylesheet href="https://example.org/x.css" href="site.css"?><svg/>',
+                '<svg:svg><svg:image href="https://example.org/x.png"/></svg:svg>',
+                '<svg:svg><svg:use xlink:href="https://example.org/x.svg#a"/></svg:svg>',
+                '<svg:svg><svg:style>@import "https://example.org/x.css";</svg:style></svg:svg>',
+            ):
+                svg.write_text(bad_svg, encoding="utf-8")
+                with self.subTest(bad_svg), self.assertRaisesRegex(ValueError, "assets/diagram.svg loads"):
+                    on_post_build({"site_dir": folder})
+            svg.write_text(local_svg, encoding="utf-8")
+            page.write_text('<img src="https://example.org/x.png">', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "raw/page.html loads https://example.org/x.png;"):
+                on_post_build({"site_dir": folder})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -41,9 +41,9 @@ Rename these identifiers consistently across the tree. Mind the case forms
 2. **Replace contents and move paths.** Substitute each case form (`project`,
    `PROJECT`, `Proj`, `PROJ`, `libproject`, `proj_`, `PROJ_`), then move
    `libproject/`, `libproject/include/project/` and the FFmpeg filter names
-   with `git mv`. Keep the Meson function `project()` and the method
-   `meson.project_version()`: in the first, change only the name string. Then
-   run both builds again.
+   with `git mv`. Keep the Meson functions `project()` and
+   `add_project_arguments()` and the method `meson.project_version()`: in
+   `project()`, change only the name string. Then run both builds again.
 
 3. **Regenerate the side-data UUID.** Run `uuidgen`. Replace the UUID in the
    comment of [`libproject/include/project/interop.h`][interop-h], and the
@@ -89,8 +89,7 @@ publish job fails until you choose one of these.
 
 - **Publish the site.** Open the repository settings, go to **Pages** and set
   the source to **GitHub Actions**.
-- **Do without the site.** Delete
-  [`.github/workflows/docs-publish.yml`](../.github/workflows/docs-publish.yml).
+- **Do without the site.** Delete `.github/workflows/docs-publish.yml`.
   Pull requests still build the pages in `docs.yml`, so a broken link still
   fails. In [`README.md`](../README.md), link to the files under `docs/`, for
   example `docs/getting-started.md`, instead of the site address.

@@ -14,6 +14,7 @@ reader's browser would call that host.
 
 import posixpath
 import re
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
@@ -170,6 +171,7 @@ _CSS_ATTRIBUTES = frozenset(
 )
 # The browser only notes these relations of a <link>. It may fetch any other.
 _NOTED_RELATIONS = frozenset({"alternate", "author", "canonical", "edit", "help", "license", "me", "next", "prev"})
+_PI_ATTRIBUTE = re.compile(r"""([^\s='"]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))""")
 
 
 def _css_character(escape):
@@ -218,6 +220,14 @@ def _css_addresses(css):
     return addresses
 
 
+def _first_attributes(attrs):
+    """Return each attribute name with its first value, as a browser keeps it."""
+    first = {}
+    for name, value in attrs:
+        first.setdefault(name, value)
+    return first
+
+
 class _Loads(HTMLParser):
     """Collects the addresses a page loads as soon as it opens."""
 
@@ -230,8 +240,11 @@ class _Loads(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         """Collect the addresses in the attributes of one element."""
+        tag = tag.rpartition(":")[2]
         self.in_style = tag == "style"
-        if tag in _PAGE_ELEMENTS or (tag == "meta" and (dict(attrs).get("http-equiv") or "").lower() == "refresh"):
+        if tag in _PAGE_ELEMENTS or (
+            tag == "meta" and (_first_attributes(attrs).get("http-equiv") or "").lower() == "refresh"
+        ):
             self.inner_page = tag
         for name, value in attrs:
             text = value or ""
@@ -242,7 +255,11 @@ class _Loads(HTMLParser):
             elif name in _CSS_ATTRIBUTES:
                 self.addresses.extend(_css_addresses(text))
         if tag == "link":
-            self.add_link(dict(attrs))
+            self.add_link(_first_attributes(attrs))
+
+    def handle_startendtag(self, tag, attrs):
+        """Read a self-closing tag like an open tag, as HTML ignores the slash."""
+        self.handle_starttag(tag, attrs)
 
     def handle_endtag(self, tag):
         """Leave the style element."""
@@ -252,6 +269,16 @@ class _Loads(HTMLParser):
         """Collect the addresses in a style element."""
         if self.in_style:
             self.addresses.extend(_css_addresses(data))
+
+    def handle_pi(self, data):
+        """Collect the style sheet address of an xml-stylesheet instruction."""
+        parts = data.removesuffix("?").split(None, 1)
+        if len(parts) == 2 and parts[0].lower() == "xml-stylesheet":
+            attributes = _first_attributes(
+                (match[1].lower(), unescape(match[2] or match[3] or match[4] or ""))
+                for match in _PI_ATTRIBUTE.finditer(parts[1])
+            )
+            self.addresses.append(attributes.get("href") or "")
 
     def add_link(self, attributes):
         """Collect the address of a link element the browser may fetch."""
@@ -290,7 +317,14 @@ def on_post_template(output_content, template_name, config):  # pylint: disable=
 
 
 def on_post_build(config):
-    """Refuse a style sheet of the built site that loads a file from another host."""
+    """Refuse a built style sheet, page or SVG that loads a file from another host."""
     site = Path(config["site_dir"])
-    for sheet in sorted(site.rglob("*.css")):
-        _refuse(_css_addresses(sheet.read_text(encoding="utf-8")), sheet.relative_to(site).as_posix())
+    for path in sorted(site.rglob("*")):
+        if not path.is_file():
+            continue
+        suffix = path.suffix.lower()
+        name = path.relative_to(site).as_posix()
+        if suffix == ".css":
+            _refuse(_css_addresses(path.read_text(encoding="utf-8")), name)
+        elif suffix in (".html", ".svg"):
+            refuse_other_hosts(path.read_text(encoding="utf-8"), name)
