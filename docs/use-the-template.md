@@ -35,7 +35,7 @@ Rename these identifiers consistently across the tree. Mind the case forms
    directory or header paths:
 
    ```bash
-   grep -rl 'project\|PROJECT\|libproject\|proj_\|PROJ_' . --exclude-dir=.git
+   grep -rl 'project\|PROJECT\|libproject\|Proj\|proj_\|PROJ' . --exclude-dir=.git
    ```
 
 2. **Replace contents and move paths.** Substitute each case form (`project`,
@@ -56,7 +56,9 @@ Rename these identifiers consistently across the tree. Mind the case forms
    [`mkdocs.yml`](../mkdocs.yml) currently holds the values of this template's
    own site rather than placeholder tokens. In `mkdocs.yml`, replace the site
    name (`site_name`), description (`site_description`), address (`site_url`),
-   repository (`repo_url` and `repo_name`) and `nav`.
+   repository (`repo_url` and `repo_name`) and `nav`. Links to source files use
+   the branch in `edit_uri`. If you publish from another branch than `main`,
+   change it there and in the publish workflow.
 
 5. **Point the public links at your repository.** Replace
    `plurano/template-native-gpu` and `plurano.github.io/template-native-gpu` in
@@ -90,7 +92,8 @@ publish job fails until you choose one of these.
 - **Do without the site.** Delete
   [`.github/workflows/docs-publish.yml`](../.github/workflows/docs-publish.yml).
   Pull requests still build the pages in `docs.yml`, so a broken link still
-  fails.
+  fails. In [`README.md`](../README.md), link to the files under `docs/`, for
+  example `docs/getting-started.md`, instead of the site address.
 
 A private repository needs a paid GitHub plan for Pages.
 

@@ -91,7 +91,7 @@
   --vx-text-small: 0.725rem; /* 14.5 px: tables, admonitions */
   --vx-text-nav: 0.7rem; /* 14 px: sidebars */
 
-  /* Brand ink of the header, tabs and footer, from the README banner. */
+  /* Brand ink of the header, tabs and footer. */
   --vx-ink: #0b1020;
   --vx-ink-2: #121a33;
   --vx-ink-line: #26304d;
