@@ -1,6 +1,9 @@
 ---
 # SPDX-FileCopyrightText: 2026 lusoris <lusoris@pm.me>
 # SPDX-License-Identifier: EUPL-1.2
+# TEMPLATE: set site_name, site_url, site_description, repo_url and repo_name to
+# your project. site_url is where a publish workflow would serve the site; the
+# `Docs site` workflow only builds it.
 site_name: template-native-gpu
 site_url: https://plurano.github.io/template-native-gpu/
 site_description: >-

@@ -54,7 +54,9 @@ grep -rl 'project\|PROJECT\|libproject\|proj_\|PROJ_' . --exclude-dir=.git
 
 Also regenerate the side-data UUID (`uuidgen`) in `libproject/src/interop.c` +
 `interop.h`, and update `your-org` / `myproject` / funding / email placeholders
-in `.github/`, `SECURITY.md`, `mkdocs.yml`, `deploy/helm/`.
+in `.github/`, `SECURITY.md`, `deploy/helm/`. In `mkdocs.yml`, set `site_name`,
+`site_url`, `site_description`, `repo_url` and `repo_name` to your project; they
+name this template, so the search above does not find them.
 
 Then enable private vulnerability reporting in the new repository's security
 settings. Repository settings are not copied with the template, and
@@ -72,7 +74,8 @@ contact you control.
   `sanitizers` (ASan/UBSan/TSan + fuzz smoke), `supply-chain` (build
   provenance + cosign keyless + SBOM), `scorecard`, `docker-publish`
   (calls `docker-build`: multi-arch + provenance), `release-please`, `required-aggregator` (the
-  single required check).
+  single required check), `docs` (builds the documentation site on pull
+  requests).
 - **Quality config**: `.clang-format`, `.clang-tidy`, `.semgrep.yml`,
   `.gitleaks.toml`, `.cppcheck-suppressions.txt`, `.codespellrc`,
   `.markdownlint.json`, `.editorconfig`, `.iwyu.imp`, `.pre-commit-config.yaml`,
@@ -123,6 +126,7 @@ contact you control.
   `ffmpeg-patches/*.patch`): LGPL-2.1-or-later, because they become part of
   FFmpeg; FFmpeg's copyright applies next to the authors'.
 - `CODE_OF_CONDUCT.md`: CC-BY-4.0 (Contributor Covenant).
+- Fonts under `docs/assets/fonts/`: OFL-1.1.
 
 [`REUSE.toml`](REUSE.toml) maps every file to its licence and `reuse lint`
 verifies it; licence texts are in [`LICENSES/`](LICENSES/). See also

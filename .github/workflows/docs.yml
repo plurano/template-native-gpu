@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: EUPL-1.2
 name: Docs site
 
-# Every pull request builds the site in strict mode, so a dead link or a
-# missing page fails there.
+# Every pull request builds the site in strict mode, so a link to a page that
+# does not exist fails there. A link to a page that `exclude_docs` leaves out
+# does not.
 'on':
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]

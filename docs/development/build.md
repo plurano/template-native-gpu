@@ -48,6 +48,14 @@ pre-commit run --all-files     # clang-format, shellcheck, codespell, gitleaks, 
 meson test -C build            # fast suite
 ```
 
+## Documentation site
+
+```bash
+python3 -m venv .cache/site-venv
+.cache/site-venv/bin/pip install --require-hashes -r docs/requirements.txt
+.cache/site-venv/bin/mkdocs build --strict     # writes site/
+```
+
 ## FFmpeg patch stack
 
 ```bash
