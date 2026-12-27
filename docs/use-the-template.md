@@ -39,9 +39,22 @@ Rename these identifiers consistently across the tree. Mind the case forms
    ```
 
 2. **Replace contents and move paths.** Substitute each case form (`project`,
-   `PROJECT`, `Proj`, `PROJ`, `libproject`, `proj_`, `PROJ_`), then move
-   `libproject/`, `libproject/include/project/`, `deploy/helm/project/` and the
-   FFmpeg filter names with `git mv`. Keep the Meson functions `project()` and
+   `PROJECT`, `Proj`, `PROJ`, `libproject`, `proj_`, `PROJ_`), then rename the files
+   before their parent directories. For example, Meson looks for both
+   `pelorus.h` and `pelorus.comp` after replacing `project` with `pelorus`.
+   Run these commands from the repository root before changing the example
+   paths in this guide:
+
+   ```bash
+   git mv libproject/include/project/project.h libproject/include/project/pelorus.h
+   git mv libproject/shaders/project.comp libproject/shaders/pelorus.comp
+   git mv libproject/include/project libproject/include/pelorus
+   git mv libproject libpelorus
+   git mv deploy/helm/project deploy/helm/pelorus
+   ```
+
+   Rename the FFmpeg filter files to match their new references as well.
+   Keep the Meson functions `project()` and
    `add_project_arguments()` and the method `meson.project_version()`: in
    `project()`, change only the name string. Then run both builds again.
 
