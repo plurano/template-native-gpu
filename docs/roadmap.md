@@ -22,7 +22,7 @@ This list describes `main`, which can be ahead of the current release.
 - [x] **Cross-cutting layer** — CI matrix, CodeQL/semgrep/trivy/gitleaks scans,
   ASan/UBSan/TSan runs, SLSA Build Level 2 provenance with cosign keyless
   signing and SBOMs, REUSE 3.3 licence mapping, Helm chart, development
-  Dockerfiles, agent harness and self-hosted MkDocs documentation site.
+  Dockerfiles, agent harness and an MkDocs documentation site on GitHub Pages.
 
 ## Deliberate scope limits
 

@@ -108,7 +108,8 @@ letters "G-P-U" (`/ˈtɛmpleɪt ˈneɪtɪv ˌdʒiːpiːˈjuː/`).
 Read [CONTRIBUTING.md](CONTRIBUTING.md),
 [docs/development/build.md](docs/development/build.md) and
 [docs/development/adr-workflow.md](docs/development/adr-workflow.md) before
-opening a pull request. Local checks named in [AGENTS.md](AGENTS.md):
+opening a pull request. Local checks named in [AGENTS.md](AGENTS.md); the last
+one needs [`praetorctl`](https://github.com/tekmora/praetor):
 
 ```bash
 pre-commit run --all-files

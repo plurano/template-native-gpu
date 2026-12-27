@@ -79,6 +79,21 @@ Rename these identifiers consistently across the tree. Mind the case forms
 [interop-h]: ../libproject/include/project/interop.h
 [matrix-readme]: ../examples/full-gpu-matrix/README.md
 
+## GitHub Pages
+
+Every push to `main` builds the documentation site and publishes it to GitHub
+Pages. GitHub does not copy the Pages setting to a new repository, so the
+publish job fails until you choose one of these.
+
+- **Publish the site.** Open the repository settings, go to **Pages** and set
+  the source to **GitHub Actions**.
+- **Do without the site.** Delete
+  [`.github/workflows/docs-publish.yml`](../.github/workflows/docs-publish.yml).
+  Pull requests still build the pages in `docs.yml`, so a broken link still
+  fails.
+
+A private repository needs a paid GitHub plan for Pages.
+
 ## Private vulnerability reporting
 
 Enable private vulnerability reporting in the new repository's security
