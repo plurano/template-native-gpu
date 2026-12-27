@@ -33,7 +33,7 @@ For the container view and data plane, read
   cargo-deny), `sanitizers` (ASan, UBSan, TSan and fuzz smoke), `supply-chain`
   (SLSA Build Level 2 provenance, cosign keyless signing and SBOMs),
   `scorecard`, `docker-publish` (calls `docker-build` for multi-arch images and
-  provenance), `docs` (strict MkDocs site build and GitHub Pages deployment),
+  provenance), `docs` (strict MkDocs site build), `docs-publish` (GitHub Pages deployment),
   `reuse`, `release-please`, and `required-aggregator` (the single required
   status check).
 - **Quality configuration**: `.clang-format`, `.clang-tidy`, `.semgrep.yml`,

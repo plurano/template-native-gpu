@@ -56,13 +56,19 @@ Rename these identifiers consistently across the tree. Mind the case forms
    name (`site_name`), description (`site_description`), address (`site_url`),
    repository (`repo_url` and `repo_name`) and `nav`.
 
-5. **Update repository, chart and contact metadata.** Replace `your-org`,
+5. **Point the public links at your repository.** Replace
+   `plurano/template-native-gpu` and `plurano.github.io/template-native-gpu` in
+   the badges and links of [`README.md`](../README.md), in
+   [`docs/index.md`](index.md), [`docs/roadmap.md`](roadmap.md) and
+   [`.bestpractices.json`](../.bestpractices.json).
+
+6. **Update repository, chart and contact metadata.** Replace `your-org`,
    `myproject`, funding handles, copyright lines and contact details across
    [`.github/`](../.github/), [`SECURITY.md`](../SECURITY.md),
    [`GOVERNANCE.md`](../GOVERNANCE.md), [`MAINTAINERS.md`](../MAINTAINERS.md),
    [`REUSE.toml`](../REUSE.toml) and [`deploy/helm/`](../deploy/helm/).
 
-6. **Choose your code layout.** Keep the minimal root build as-is, or promote
+7. **Choose your code layout.** Keep the minimal root build as-is, or promote
    `examples/full-gpu-matrix/core/` to a top-level `core/` directory as
    described in [`examples/full-gpu-matrix/README.md`][matrix-readme]. Replace
    the trivial `scale` kernel and `proj_hello_mean` function with your domain

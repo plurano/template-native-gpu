@@ -45,8 +45,8 @@
 
   <rect x="538" y="110" width="210" height="84" rx="8" fill="#111a35" stroke="#3b82f6" stroke-width="2"/>
   <text x="643" y="136" font-size="14" fill="#e2e8f0" text-anchor="middle">Device kernel runs</text>
-  <text x="643" y="156" font-size="14" fill="#e2e8f0" text-anchor="middle">CUDA, HIP, Metal,</text>
-  <text x="643" y="176" font-size="14" fill="#e2e8f0" text-anchor="middle">SYCL or Vulkan</text>
+  <text x="643" y="156" font-size="14" fill="#e2e8f0" text-anchor="middle">CUDA, HIP, Metal</text>
+  <text x="643" y="176" font-size="14" fill="#e2e8f0" text-anchor="middle">or SYCL</text>
 
   <rect x="538" y="210" width="210" height="64" rx="8" fill="#111a35" stroke="#3b82f6" stroke-width="2"/>
   <text x="643" y="237" font-size="14" fill="#e2e8f0" text-anchor="middle">stubs.c returns</text>

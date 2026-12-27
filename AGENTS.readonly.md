@@ -164,6 +164,6 @@ One-liner WHY comments only.
 ## Module Changes
 
 - Add `changelog.d/<section>/` fragment for user-facing changes.
-- Update relevant nested `AGENTS.md` + README landed list.
+- Update relevant nested `AGENTS.md` + landed list in `docs/roadmap.md`.
 - ABI change -> bump `PROJ_ABI_MINOR`, update `_Static_assert` locks +
   conformance test, write ADR.

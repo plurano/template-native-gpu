@@ -18,10 +18,11 @@ in place on day one.
 
 > **Status (release [0.2.0](https://github.com/plurano/template-native-gpu/releases)):**
 > CI builds and tests `libproject` (append-only side-data ABI), the FFmpeg
-> `n8.1.1` Vulkan filter patches and the GPU dispatch layer. It tests the five
-> backends (CUDA, HIP, Metal, SYCL, Vulkan) as stubs, not on real GPUs. The
-> compute is deliberately trivial (a `scale` kernel, a `mean` function) for you
-> to replace, and there are no prebuilt packages.
+> `n8.1.1` Vulkan filter patches and the GPU dispatch layer. It tests the
+> CUDA, HIP, Metal and SYCL backends as stubs, not on real GPUs, and compiles
+> the Vulkan reference shader without running it. The compute is deliberately
+> trivial (a `scale` kernel, a `mean` function) for you to replace, and there
+> are no prebuilt packages.
 
 ## Why
 
@@ -72,7 +73,7 @@ flowchart TD
   B --> C["libproject ABI<br/>append-only reader"]:::step
 
   D["Host dispatch call<br/>env strategy pick"]:::input --> E{"Backend SDK<br/>enabled?"}:::decide
-  E -->|yes| F["Device kernel runs<br/>CUDA, HIP, Metal,<br/>SYCL or Vulkan"]:::step
+  E -->|yes| F["Device kernel runs<br/>CUDA, HIP, Metal<br/>or SYCL"]:::step
   E -->|no| G["stubs.c returns<br/>-ENOSYS without SDK"]:::step
 ```
 

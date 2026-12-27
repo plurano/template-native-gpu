@@ -8,12 +8,13 @@ own algorithm.
 
 ## Prerequisites
 
-- `meson` (`>= 0.60.0`) and `ninja`
+- `meson` (`>= 0.63.0`) and `ninja`
 - C11 and C++20 compilers (`gcc` or `clang`) and `pkg-config`
 - `glslangValidator` (GLSL compiler for the Vulkan reference shader check)
 
-No GPU device and no vendor GPU SDK (CUDA, ROCm, oneAPI or Xcode Metal) are
-needed for the default build.
+On Linux the default build needs no GPU device and no vendor GPU SDK (CUDA,
+ROCm or oneAPI). On macOS the GPU matrix turns the Metal backend on by itself
+and needs Xcode; pass `-Denable_metal=disabled` to build it without Xcode.
 
 ## Build and test the minimal seed
 
@@ -40,7 +41,7 @@ compiles `libproject/shaders/project.comp` to SPIR-V with `glslangValidator`.
 
 ## Build and test the full GPU matrix
 
-Configure and test the five-backend dispatch tree under
+Configure and test the GPU dispatch tree under
 [`examples/full-gpu-matrix/core/`](../examples/full-gpu-matrix/core/):
 
 ```bash
@@ -57,10 +58,11 @@ Ok:                 2
 Fail:               0
 ```
 
-Every disabled GPU backend links its `stubs.c` translation unit returning
-`-ENOSYS`, while `gpu-dispatch` and `sycl-dispatch-strategy` test the
-`PROJ_<BACKEND>_DISPATCH` parser, once-only environment snapshot, picture pool
-and SYCL strategy selector.
+A disabled CUDA, HIP, Metal or SYCL backend links its `stubs.c` translation
+unit, which returns `-ENOSYS`. Vulkan has no host backend here: the build only
+compiles its reference shader. The tests `gpu-dispatch` and
+`sycl-dispatch-strategy` cover the `PROJ_<BACKEND>_DISPATCH` parser, once-only
+environment snapshot, picture pool and SYCL strategy selector.
 
 ## Enable local hooks
 

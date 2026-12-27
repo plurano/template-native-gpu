@@ -3,7 +3,7 @@
 # shader + an optional FFmpeg patch-stack. The full multi-backend GPU dispatch
 # matrix (CUDA / SYCL / HIP / Metal / Vulkan) lives under examples/full-gpu-matrix/.
 #
-# TEMPLATE PLACEHOLDERS (see README.md § "Placeholder scheme"):
+# TEMPLATE PLACEHOLDERS (see docs/use-the-template.md § "Placeholder scheme"):
 #   project / PROJECT  — library + product name (lowercase / uppercase forms)
 #   libproject         — the shared core library directory + soname
 #   proj_ / PROJ_      — C symbol + macro prefix

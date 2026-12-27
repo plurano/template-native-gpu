@@ -37,8 +37,9 @@ meson test -C build
 **Current status:** release
 [0.2.0](https://github.com/plurano/template-native-gpu/releases). CI builds and
 tests the minimal seed, the FFmpeg `n8.1.1` patches and the GPU dispatch layer,
-with the five backends as stubs and not on real GPUs. The compute is
-deliberately trivial for you to replace. See [Status](roadmap.md).
+with the CUDA, HIP, Metal and SYCL backends as stubs and not on real GPUs. It
+compiles the Vulkan shaders without running them. The compute is deliberately
+trivial for you to replace. See [Status](roadmap.md).
 
 ## Start here
 
@@ -67,9 +68,9 @@ deliberately trivial for you to replace. See [Status](roadmap.md).
   Packs per-frame metadata into a flat UUID-prefixed byte image so older
   consumers safely parse newer producers.
 
-- **[Five-backend GPU matrix][gpu-matrix]:**
-  Wires CUDA, HIP, Metal, SYCL and Vulkan behind one host dispatch layer with
-  `-ENOSYS` stubs when SDKs are absent.
+- **[GPU backend matrix][gpu-matrix]:**
+  Wires CUDA, HIP, Metal and SYCL into one library, with `-ENOSYS` stubs when
+  SDKs are absent, and compiles a Vulkan reference shader to SPIR-V.
 
 - **[Checks and supply chain](principles.md):**
   Enforces Power-of-10 and CERT-C rules, sanitizers, static scans, REUSE
