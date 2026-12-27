@@ -18,8 +18,8 @@ checklist around it.
    gh pr list --label "autorelease: pending"
    ```
 
-2. **Gate is green.** The `required-checks` status must be passing on the release
-   PR (CI, security-scans, sanitizers).
+2. **Gate is green.** `required-checks` and every check that
+   `.github/rulesets/main.json` names must be passing on the release PR.
 
 3. **Merge.** Merging the PR makes release-please push the tag and publish a
    GitHub release.

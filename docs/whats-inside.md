@@ -33,9 +33,9 @@ For the container view and data plane, read
   cargo-deny), `sanitizers` (ASan, UBSan and TSan), `supply-chain`
   (SLSA Build Level 2 provenance, cosign keyless signing and SBOMs),
   `scorecard`, `docker-publish` (calls `docker-build` for multi-arch images and
-  provenance), `docs` (strict MkDocs site build), `docs-publish` (GitHub Pages deployment),
-  `reuse`, `release-please`, and `required-aggregator` (the single required
-  status check).
+  provenance), `docs` (strict MkDocs site build on pull requests and on `main`),
+  `docs-publish` (GitHub Pages deployment), `reuse`, `release-please`, and
+  `required-aggregator` (one job that requires every check on the commit).
 - **Quality configuration**: `.clang-format`, `.clang-tidy`, `.semgrep.yml`,
   `.gitleaks.toml`, `.cppcheck-suppressions.txt`, `.codespellrc`,
   `.markdownlint.json`, `.codacy.yml`, `.editorconfig`, `.iwyu.imp`,

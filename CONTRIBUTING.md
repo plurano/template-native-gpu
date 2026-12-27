@@ -54,5 +54,8 @@ findings locally rather than burning a CI round-trip.
 
 ## Review
 
-CODEOWNERS auto-assigns reviewers. The `required-checks` aggregator is the only
-required status; it gates on every CI leg.
+CODEOWNERS auto-assigns reviewers. The `required-checks` aggregator gates on
+every CI leg, the documentation build included. The ruleset in
+`.github/rulesets/main.json` also requires each check by name, so all of them
+must be green on the commit you merge. `required-checks` judges the other checks
+once: if one of them gets a new result later, re-run `required-checks` too.

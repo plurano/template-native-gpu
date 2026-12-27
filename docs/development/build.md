@@ -8,6 +8,7 @@
 - a C11 compiler (gcc / clang) — C++20 for the GPU-matrix example
 - `glslangValidator` (optional; for the Vulkan reference shader)
 - pkg-config
+- Python `>= 3.12` (documentation site only; CI uses 3.14)
 
 GPU backends are optional and OFF by default; install a toolchain only for the
 backend you want to build (CUDA toolkit / ROCm + hipcc / Intel oneAPI icpx /
@@ -47,6 +48,14 @@ meson setup build-gpu examples/full-gpu-matrix/core -Denable_sycl=true -Dsycl_co
 ```bash
 pre-commit run --all-files     # clang-format, shellcheck, codespell, gitleaks, markdownlint
 meson test -C build            # fast suite
+```
+
+## Documentation site
+
+```bash
+python3 -m venv .cache/site-venv               # python3 must be 3.12 or later
+.cache/site-venv/bin/pip install --require-hashes -r docs/requirements.txt
+.cache/site-venv/bin/mkdocs build --strict     # writes site/
 ```
 
 ## FFmpeg patch stack

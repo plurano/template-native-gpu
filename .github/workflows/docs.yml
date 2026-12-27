@@ -3,12 +3,16 @@
 # SPDX-License-Identifier: EUPL-1.2
 name: Docs site
 
-# Every pull request builds the site in strict mode, so a dead link or a
-# missing page fails there. docs-publish.yml publishes it from main; it is a
-# separate workflow because required-checks accepts no skipped job.
+# Every pull request builds the site in strict mode, so a link to a page that
+# does not exist fails there; links to other sites are not checked. The run on
+# main exists because required-checks expects this check on every commit it
+# judges. docs-publish.yml publishes the site from main; it is a separate
+# workflow because required-checks accepts no skipped job.
 'on':
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
   merge_group:
   workflow_dispatch:
 

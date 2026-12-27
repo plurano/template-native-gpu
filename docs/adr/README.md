@@ -1,7 +1,7 @@
 # Architecture Decision Records
 
 One ADR per decision, in [Nygard format](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions).
-Start from [0000-template.md](0000-template.md).
+Start from the file `docs/adr/0000-template.md`.
 
 ## Workflow
 
