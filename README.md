@@ -18,11 +18,11 @@ in place on day one.
 
 > **Status (release [0.2.0](https://github.com/plurano/template-native-gpu/releases)):**
 > CI builds and tests `libproject` (append-only side-data ABI), the FFmpeg
-> `n8.1.1` Vulkan filter patches and the GPU dispatch layer. It tests the
-> CUDA, HIP, Metal and SYCL backends as stubs, not on real GPUs, and compiles
-> the Vulkan reference shader without running it. The compute is deliberately
-> trivial (a `scale` kernel, a `mean` function) for you to replace, and there
-> are no prebuilt packages.
+> `n8.1.1` Vulkan filter patches and the GPU dispatch layer.
+> Nothing runs on a GPU there: CUDA, HIP and SYCL are tested as stubs, Metal
+> is compiled on macOS, and the Vulkan reference shader is compiled only. The
+> compute is deliberately trivial (a `scale` kernel, a `mean` function) for you
+> to replace, and there are no prebuilt packages.
 
 ## Why
 
@@ -35,7 +35,8 @@ and passes tests without a GPU or GPU SDK installed.
 ## Start
 
 Needs `meson`, `ninja`, C11/C++20 compilers, `pkg-config` and
-`glslangValidator` (no GPU, no GPU SDK):
+`glslangValidator` (no GPU, no GPU SDK). On macOS the second line also needs
+Xcode, or `-Denable_metal=disabled`:
 
 ```bash
 meson setup build && meson compile -C build && meson test -C build

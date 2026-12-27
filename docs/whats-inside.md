@@ -30,7 +30,7 @@ For the container view and data plane, read
   `pkg-config` export for `libproject`.
 - **CI** ([`.github/workflows/`](../.github/workflows/)): `ci` (build and test
   matrix, format and lint), `security-scans` (CodeQL, semgrep, trivy, gitleaks,
-  cargo-deny), `sanitizers` (ASan, UBSan, TSan and fuzz smoke), `supply-chain`
+  cargo-deny), `sanitizers` (ASan, UBSan and TSan), `supply-chain`
   (SLSA Build Level 2 provenance, cosign keyless signing and SBOMs),
   `scorecard`, `docker-publish` (calls `docker-build` for multi-arch images and
   provenance), `docs` (strict MkDocs site build), `docs-publish` (GitHub Pages deployment),

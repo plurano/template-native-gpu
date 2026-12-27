@@ -14,8 +14,8 @@ Current release: [0.2.0][releases] (see [`CHANGELOG.md`](../CHANGELOG.md)).
   dispatch under
   [`examples/full-gpu-matrix/core/`](../examples/full-gpu-matrix/core/) with
   `-ENOSYS` stub translation units, `-fsycl` link propagation, strategy parser,
-  picture pool and fuzz target. CI runs the dispatch tests with every backend
-  stubbed; it has no GPU.
+  picture pool and fuzz target. CI runs the dispatch tests without a GPU:
+  CUDA, HIP and SYCL are stubbed, and the macOS job compiles the Metal backend.
 - [x] **Cross-cutting layer** — CI matrix, CodeQL/semgrep/trivy/gitleaks scans,
   ASan/UBSan/TSan runs, SLSA Build Level 2 provenance with cosign keyless
   signing and SBOMs, REUSE 3.3 licence mapping, Helm chart, development

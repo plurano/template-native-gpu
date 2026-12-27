@@ -43,10 +43,10 @@ Rename these identifiers consistently across the tree. Mind the case forms
    `libproject/`, `libproject/include/project/` and the FFmpeg filter names
    with `git mv`.
 
-3. **Regenerate the side-data UUID.** Run `uuidgen` and replace both the
+3. **Regenerate the side-data UUID.** Run `uuidgen`. Replace the UUID in the
+   comment of [`libproject/include/project/interop.h`][interop-h], and the
    comment and the 16-byte array in
-   [`libproject/include/project/interop.h`][interop-h] and
-   [`libproject/src/interop.c`](../libproject/src/interop.c) so your
+   [`libproject/src/interop.c`](../libproject/src/interop.c), so your
    `AV_FRAME_DATA_SEI_UNREGISTERED` payloads never collide with another
    project's frames.
 
