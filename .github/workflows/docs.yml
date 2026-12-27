@@ -5,10 +5,13 @@ name: Docs site
 
 # Every pull request builds the site in strict mode, so a link to a page that
 # does not exist fails there. A link to a page that `exclude_docs` leaves out
-# does not.
+# does not, and links to other sites are not checked. The run on main exists
+# because required-checks expects this check on every commit it judges.
 'on':
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
   merge_group:
   workflow_dispatch:
 

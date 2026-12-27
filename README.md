@@ -55,8 +55,8 @@ grep -rl 'project\|PROJECT\|libproject\|proj_\|PROJ_' . --exclude-dir=.git
 Also regenerate the side-data UUID (`uuidgen`) in `libproject/src/interop.c` +
 `interop.h`, and update `your-org` / `myproject` / funding / email placeholders
 in `.github/`, `SECURITY.md`, `deploy/helm/`. In `mkdocs.yml`, set `site_name`,
-`site_url`, `site_description`, `repo_url` and `repo_name` to your project; they
-name this template, so the search above does not find them.
+`site_url`, `site_description`, `repo_url` and `repo_name` to your project; the
+search above finds only the description, because the others name this template.
 
 Then enable private vulnerability reporting in the new repository's security
 settings. Repository settings are not copied with the template, and

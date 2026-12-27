@@ -3,7 +3,8 @@
 # THIS one job. It waits for the upstream jobs, then requires every check run
 # on the commit to have succeeded (scripts/ci/required-checks.sh).
 #
-# Branch protection: require the "required-checks" status only.
+# Branch protection: require at least the "required-checks" status. The
+# ruleset in .github/rulesets/main.json also requires each check by name.
 #
 # REQUIRED lists the checks that must be present, so a workflow that never
 # started cannot pass by absence. ALLOWED_SKIPS lists, by name, the only checks
@@ -79,6 +80,7 @@ jobs:
             gitleaks
             trivy filesystem
             cargo-deny (if Rust present)
+            Docs site build
         run: |
           STANDIN_STATUS="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${REF}/status" \
             --jq '[.statuses[] | select(.context == "stand-in-review" and .state == "success")][0].description // ""')"

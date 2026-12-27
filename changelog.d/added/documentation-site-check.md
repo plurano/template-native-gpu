@@ -1,1 +1,1 @@
-- Pull requests build the documentation as a site in strict mode, with its own theme and bundled fonts, so a link to a page that does not exist fails the check.
+- Pull requests build the documentation as a site in strict mode, with its own theme and bundled fonts, so a link to a page that does not exist, or an absolute link, fails the check. Links to excluded pages and to other sites are not checked.

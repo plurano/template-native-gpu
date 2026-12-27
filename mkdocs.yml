@@ -86,6 +86,7 @@ validation:
   links:
     not_found: warn
     anchors: warn
+    absolute_links: warn
     unrecognized_links: warn
 
 exclude_docs: |
