@@ -16,6 +16,7 @@ that a script makes while a page is open, so review a new script, theme or theme
 feature for such requests by hand.
 """
 
+import os
 import posixpath
 import re
 from html import escape, unescape
@@ -89,7 +90,10 @@ class _State(Extension):
         edit = re.fullmatch(rf"edit/([^/].*)/{re.escape(self.docs)}/", config["edit_uri"] or "")
         if not config["repo_url"] or not edit:
             raise ValueError(f"repo_links.py needs repo_url and edit_uri (edit/<branch>/{self.docs}/) in mkdocs.yml")
-        self.base = (config["repo_url"].rstrip("/"), quote(edit[1]))
+        revision = os.environ.get("DOCS_SOURCE_REVISION")
+        if revision is not None and not re.fullmatch(r"[0-9a-f]{40}", revision):
+            raise ValueError("DOCS_SOURCE_REVISION must be a full commit ID")
+        self.base = (config["repo_url"].rstrip("/"), quote(revision or edit[1]))
         self.page = "index.md"
         self.published = frozenset()
 
