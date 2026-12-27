@@ -1,0 +1,1 @@
+- Publish the documentation as a site with a front page, a getting started page and a guide to renaming the template; the README is shorter and links to it.

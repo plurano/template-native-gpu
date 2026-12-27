@@ -3,7 +3,8 @@
 
 ## Prerequisites
 
-- meson `>= 0.60` + ninja
+- meson `>= 0.60` for the minimal seed, `>= 0.63` for the GPU-matrix example
+- ninja
 - a C11 compiler (gcc / clang) — C++20 for the GPU-matrix example
 - `glslangValidator` (optional; for the Vulkan reference shader)
 - pkg-config

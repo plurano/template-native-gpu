@@ -1,6 +1,6 @@
 {
   "description_good_status": "Met",
-  "description_good_justification": "README.md succinctly describes the project as a reusable template and boilerplate for native C/C++, GPU, and FFmpeg-filter projects, providing a cross-cutting engineering layer alongside minimal seed and multi-backend GPU dispatch examples. Evidence: README.md",
+  "description_good_justification": "README.md succinctly describes the project as a reusable template and boilerplate for native C/C++, GPU, and FFmpeg-filter projects, providing a cross-cutting engineering layer alongside minimal seed and multi-backend GPU dispatch examples. Evidence: README.md, docs/whats-inside.md",
   "interact_status": "Met",
   "interact_justification": "README.md details how to obtain and build the software via Meson, SUPPORT.md outlines issue reporting and discussions, and CONTRIBUTING.md describes the contribution workflow. Evidence: README.md, SUPPORT.md, CONTRIBUTING.md",
   "contribution_status": "Met",
@@ -14,7 +14,7 @@
   "license_location_status": "Met",
   "license_location_justification": "The main license is posted in the top-level LICENSE file, individual component licenses reside in the LICENSES/ directory per REUSE specifications, and REUSE.toml maps file licenses. Evidence: https://github.com/plurano/template-native-gpu/blob/main/LICENSE https://github.com/plurano/template-native-gpu/blob/main/LICENSES/EUPL-1.2.txt",
   "documentation_basics_status": "Met",
-  "documentation_basics_justification": "Basic documentation covering software installation, building, testing, directory layout, and usage is provided in README.md and docs/development/build.md, with security instructions in SECURITY.md. Evidence: README.md, docs/development/build.md, SECURITY.md",
+  "documentation_basics_justification": "Basic documentation covering software installation, building, testing, directory layout, and usage is provided in README.md, docs/getting-started.md, docs/whats-inside.md and docs/development/build.md, with security instructions in SECURITY.md. Evidence: README.md, docs/getting-started.md, docs/whats-inside.md, docs/development/build.md, SECURITY.md",
   "documentation_interface_status": "Met",
   "documentation_interface_justification": "The external C interface and binary interop ABI data structures, functions, return codes, and payload formats are documented in docs/api/interop-abi.md and the public headers in libproject/include/project/. Evidence: docs/api/interop-abi.md, libproject/include/project/interop.h, libproject/include/project/project.h",
   "sites_https_status": "Met",

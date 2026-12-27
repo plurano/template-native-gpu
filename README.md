@@ -1,136 +1,142 @@
-<!-- markdownlint-disable MD013 -->
+<!-- markdownlint-disable MD013 MD033 MD041 -->
+<div align="center">
+
 # template-native-gpu
 
-[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16159/badge)](https://www.bestpractices.dev/projects/16159)
+A project template for native C and C++ code, GPU backends and FFmpeg filters.
+For people who want the build, tests, checks and docs in place on day one.
 
-A reusable project **template / boilerplate** for native (C/C++) + GPU +
-FFmpeg-filter projects. It ships the full cross-cutting layer (build, CI,
-supply-chain, security, docs, agents) plus two variants of the actual code:
+[![Latest release](https://img.shields.io/github/v/release/plurano/template-native-gpu?style=for-the-badge&labelColor=111a35)](https://github.com/plurano/template-native-gpu/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/plurano/template-native-gpu/ci.yml?branch=main&label=CI&style=for-the-badge&labelColor=111a35)](https://github.com/plurano/template-native-gpu/actions/workflows/ci.yml)
+[![Licence: EUPL-1.2](https://img.shields.io/badge/licence-EUPL--1.2-3b82f6?style=for-the-badge&labelColor=111a35)](LICENSE)
 
-- **Minimal seed** (the repo root) — one C library (`libproject`) with an
-  append-only side-data interop ABI + a hello stub, a single Vulkan reference
-  shader, and an FFmpeg patch stack. This is what `meson setup build` builds.
-- **Full GPU matrix** (`examples/full-gpu-matrix/`) — CUDA / HIP / Metal / SYCL /
-  Vulkan compute-dispatch scaffolding behind one host layer, showing each
-  backend's device-code pipeline and the load-bearing `-fsycl` /  `-ENOSYS`
-  patterns.
+[Documentation](https://plurano.github.io/template-native-gpu/) · [Releases](https://github.com/plurano/template-native-gpu/releases) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Support](SUPPORT.md)
 
-> This is a TEMPLATE. Everything compiles conceptually but the compute is
-> deliberately trivial (a "scale" kernel, a "mean" function). Replace the stubs
-> with your real algorithm; keep the structure, build wiring, and patterns.
+</div>
 
-## Quick start
+> **Status of `main`:** a [release](https://github.com/plurano/template-native-gpu/releases) can be behind it.
+> Release 0.2.0 has only a placeholder for the FFmpeg patch.
+> CI builds and tests `libproject` (append-only side-data ABI), the FFmpeg
+> `n8.1.1` Vulkan filter patches and the GPU dispatch layer.
+> Nothing runs on a GPU there: CUDA, HIP and SYCL are tested as stubs, Metal
+> is compiled on macOS, and the Vulkan reference shader is compiled only.
+> With its SDK enabled, only SYCL runs a kernel; the CUDA, HIP and Metal code
+> returns `-ENOSYS` until you add the driver calls. The compute is deliberately
+> trivial (a `scale` kernel, a `mean` function) for you to replace, and there
+> are no prebuilt library packages.
 
-```bash
-meson setup build && meson compile -C build && meson test -C build   # minimal seed
-meson setup build-gpu examples/full-gpu-matrix/core && meson test -C build-gpu  # matrix example
-pre-commit install                                                   # the local gate
-```
+## Why
 
-See [docs/development/build.md](docs/development/build.md) for the full matrix.
+Starting a C or C++ GPU project requires wiring Meson, five vendor toolchains,
+FFmpeg patches, forward-compatible side-data framing, sanitizers, supply-chain
+attestations and REUSE licensing before writing domain code. This template puts
+that layer in place on day one, with `-ENOSYS` stubs so every target compiles
+and passes tests without a GPU or GPU SDK installed.
 
-## Placeholder scheme
+## Start
 
-Rename these consistently when you instantiate the template (a single
-case-preserving sweep does it). The scheme:
-
-| Placeholder | Meaning | Example real value |
-| --- | --- | --- |
-| `project` | library + product name, lowercase (dirs, soname, pkg-config) | `pelorus` |
-| `PROJECT` | the same name in prose / display form | `Pelorus` |
-| `libproject` | the shared core library dir + `lib<name>.so` | `libpelorus` |
-| `proj_` | C **function** + type prefix (`proj_blob_pack`, `ProjSideData`) | `pel_` / `Pelorus…` |
-| `PROJ_` | C **macro** prefix (`PROJ_OK`, `PROJ_ABI_MINOR`) | `PEL_` / `PELORUS_` |
-| `myproject` | the org/repo/binary name in docs, CI, deploy | `vmafx` |
-| `your-org` | the GitHub org / owner | `golusoris` |
-
-A mechanical rename (mind the case forms — `project`/`PROJECT`/`Proj`/`PROJ`):
+Needs `meson` 0.63 or newer, `ninja`, C11/C++20 compilers, `pkg-config` and
+`glslangValidator` (no GPU, no GPU SDK). On macOS the second line also needs
+Xcode, or `-Denable_metal=disabled`:
 
 ```bash
-# review first; this touches file contents AND paths.
-grep -rl 'project\|PROJECT\|libproject\|proj_\|PROJ_' . --exclude-dir=.git
-# then sed the contents and `git mv` the libproject/ dir + headers.
+meson setup build && meson compile -C build && meson test -C build
+meson setup build-gpu examples/full-gpu-matrix/core && meson test -C build-gpu
 ```
 
-Also regenerate the side-data UUID (`uuidgen`) in `libproject/src/interop.c` +
-`interop.h`, and update `your-org` / `myproject` / funding / email placeholders
-in `.github/`, `SECURITY.md`, `deploy/helm/`. In `mkdocs.yml`, set `site_name`,
-`site_url`, `site_description`, `repo_url` and `repo_name` to your project; the
-search above finds only the description, because the others name this template.
+```text
+1/2 interop-abi            OK
+2/2 shader-project-compile OK
+Ok:                 2
+Fail:               0
 
-Then enable private vulnerability reporting in the new repository's security
-settings. Repository settings are not copied with the template, and
-`SECURITY.md` names that form as the only reporting channel.
-GitHub offers private vulnerability reporting on public repositories only: in a
-private repository, replace the reporting channel in `SECURITY.md` and the
-`Security disclosure` link in `.github/ISSUE_TEMPLATE/config.yml` with a
-contact you control.
+1/2 gpu-dispatch           OK
+2/2 sycl-dispatch-strategy OK
+Ok:                 2
+Fail:               0
+```
 
-## What you get (the cross-cutting layer)
+To begin a project from it, create a repository from the template (or clone
+it), sweep the `project` / `PROJECT` / `libproject` / `proj_` / `PROJ_` /
+`your-org` / `myproject` placeholders, regenerate the side-data UUID and
+replace the site settings in `mkdocs.yml`; see
+[Use the template](https://plurano.github.io/template-native-gpu/use-the-template/).
 
-- **Build**: meson + ninja, warning-clean baseline, pkg-config export.
-- **CI** (`.github/workflows/`): `ci` (build+test matrix, format/lint),
-  `security-scans` (CodeQL, semgrep, trivy, gitleaks, cargo-deny),
-  `sanitizers` (ASan/UBSan/TSan + fuzz smoke), `supply-chain` (build
-  provenance + cosign keyless + SBOM), `scorecard`, `docker-publish`
-  (calls `docker-build`: multi-arch + provenance), `release-please`, `required-aggregator` (the
-  single required check), `docs` (builds the documentation site on pull
-  requests).
-- **Quality config**: `.clang-format`, `.clang-tidy`, `.semgrep.yml`,
-  `.gitleaks.toml`, `.cppcheck-suppressions.txt`, `.codespellrc`,
-  `.markdownlint.json`, `.editorconfig`, `.iwyu.imp`, `.pre-commit-config.yaml`,
-  `renovate.json`, `deny.toml`, `release-please-config.json`.
-- **Docs**: ADR template + workflow + 4 seed ADRs, `principles.md`,
-  architecture overview, the interop-ABI reference, `mkdocs.yml`.
-- **Changelog**: `changelog.d/` fragments + a renderer
-  (`scripts/release/concat-changelog-fragments.sh`); ADR allocator
-  (`scripts/adr/next-free.sh`).
-- **Community health**: `SECURITY.md`, `GOVERNANCE.md`, `MAINTAINERS.md`,
-  `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, `.github/`
-  (CODEOWNERS, FUNDING, issue + PR templates).
-- **License**: EUPL-1.2 (code) + CC-BY-SA-4.0 (docs) + LGPL-2.1-or-later
-  (FFmpeg patches), mapped by `REUSE.toml`; texts in `LICENSES/`, plus `NOTICE`.
-- **Deploy**: app-agnostic Helm chart (Deployment | Job | StatefulSet, GPU node
-  affinity, ServiceMonitor, hardened pod security, `values.schema.json`),
-  devcontainer, dev Dockerfiles (host / CUDA / SYCL).
-- **AI agents** (`.claude/`): per-backend reviewer agents, hooks
-  (block-unsafe-bash, auto-format, docs-drift), skills (`add-gpu-backend`,
-  `new-adr`, `render-changelog`, `cut-release`), and a least-privilege
-  `settings.json` allowlist.
+## How it works
 
-## The two load-bearing patterns
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'ui-sans-serif, Segoe UI, Helvetica, Arial, sans-serif', 'fontSize': '15px', 'primaryColor': '#111a35', 'primaryTextColor': '#e2e8f0', 'primaryBorderColor': '#3b82f6', 'lineColor': '#3b82f6', 'edgeLabelBackground': '#111a35', 'tertiaryColor': '#0b1020'}}}%%
+flowchart TD
+  classDef input fill:#0b1020,stroke:#06b6d4,stroke-width:2px,color:#e2e8f0
+  classDef step fill:#111a35,stroke:#3b82f6,stroke-width:2px,color:#e2e8f0
+  classDef decide fill:#111a35,stroke:#8b5cf6,stroke-width:2px,color:#e2e8f0
 
-1. **Append-only interop ABI** — `libproject/include/project/interop.h` (rules
-   R1–R6). New fields append; bump `PROJ_ABI_MINOR`; the `_Static_assert` locks +
-   `interop_test.c` are the backstop. See
-   [ADR-0002](docs/adr/0002-interop-sidedata-abi.md) and
-   [docs/api/interop-abi.md](docs/api/interop-abi.md).
-2. **GPU dispatch + `-ENOSYS` stubs + `-fsycl` propagation** — every backend
-   builds on a stock runner (no GPU SDK) via a stub TU; SYCL's `-fsycl` link arg
-   is propagated once through `declare_dependency(link_args)`. See
-   [ADR-0004](docs/adr/0004-gpu-backend-dispatch.md) and
-   [examples/full-gpu-matrix/README.md](examples/full-gpu-matrix/README.md).
+  A["FFmpeg AVFrame<br/>in Vulkan VRAM"]:::input --> B["vf_project_vulkan<br/>compute + SEI pack"]:::step
+  B --> C["libproject ABI<br/>append-only reader"]:::step
 
-## Landed so far
+  D["Host dispatch call<br/>env strategy pick"]:::input --> E{"Backend SDK<br/>enabled?"}:::decide
+  E -->|yes| F["SYCL runs a kernel<br/>CUDA, HIP and Metal<br/>wait for your code"]:::step
+  E -->|no| G["stubs.c returns<br/>-ENOSYS without SDK"]:::step
+```
 
-- [x] Minimal seed (libproject interop ABI + hello + Vulkan reference shader +
-      FFmpeg patch stack).
-- [x] Full GPU-matrix example (CUDA/HIP/Metal/SYCL/Vulkan dispatch).
-- [x] Cross-cutting layer (CI, supply-chain, security, docs, deploy, `.claude`).
+## Documentation
 
-## License
+| Page | What it answers |
+| --- | --- |
+| [Getting started](https://plurano.github.io/template-native-gpu/getting-started/) | How do I build and test both variants without a GPU SDK? |
+| [Use the template](https://plurano.github.io/template-native-gpu/use-the-template/) | Which placeholders, UUIDs, `mkdocs.yml` keys and repo settings do I rename? |
+| [What's inside](https://plurano.github.io/template-native-gpu/whats-inside/) | What ships in the cross-cutting layer and the two load-bearing patterns? |
+| [Architecture](https://plurano.github.io/template-native-gpu/architecture/overview/) | How do `libproject`, `vf_project_*` and the GPU dispatch containers fit together? |
+| [Principles](https://plurano.github.io/template-native-gpu/principles/) | Which Power-of-10, CERT-C, testing and supply-chain rules gate merges? |
+| [Interop ABI](https://plurano.github.io/template-native-gpu/api/interop-abi/) | How does the append-only `ProjSideData` blob evolve across versions? |
+| [Build and test](https://plurano.github.io/template-native-gpu/development/build/) | How do I enable CUDA, HIP, Metal, SYCL, sanitizers or the FFmpeg patch build? |
+| [Decisions](https://plurano.github.io/template-native-gpu/adr/) | Why were these ABI, patch-stack, GPU-stub and licence choices made? |
+| [Status](https://plurano.github.io/template-native-gpu/roadmap/) | What has landed on `main` and what is left to downstream projects? |
 
-- Code, configuration and tooling: EUPL-1.2 ([LICENSE](LICENSE)).
-- Documentation text: CC-BY-SA-4.0.
+## The name
+
+`template-native-gpu` says what it is: a reusable project template for native C
+and C++ host code paired with GPU compute kernels. The name joins its role
+(`template`) with its two execution layers (`native` and `gpu`) in kebab-case.
+Pronounce it as the English words "template" and "native" followed by the
+letters "G-P-U" (`/ˈtɛmpleɪt ˈneɪtɪv ˌdʒiːpiːˈjuː/`).
+
+## Contribute
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md),
+[docs/development/build.md](docs/development/build.md) and
+[docs/development/adr-workflow.md](docs/development/adr-workflow.md) before
+opening a pull request. Local checks named in [AGENTS.md](AGENTS.md); the last
+one needs [`praetorctl`](https://github.com/tekmora/praetor):
+
+```bash
+pre-commit run --all-files
+meson test -C build --suite=fast
+make verify-all
+```
+
+## Licence
+
+- Code, configuration and tooling: `EUPL-1.2` ([LICENSE](LICENSE)).
+- Documentation text: `CC-BY-SA-4.0`.
 - FFmpeg filter sources and patches (`ffmpeg-patches/files/`,
-  `ffmpeg-patches/*.patch`): LGPL-2.1-or-later, because they become part of
+  `ffmpeg-patches/*.patch`): `LGPL-2.1-or-later`, because they become part of
   FFmpeg; FFmpeg's copyright applies next to the authors'.
-- `CODE_OF_CONDUCT.md`: CC-BY-4.0 (Contributor Covenant).
-- Fonts under `docs/assets/fonts/`: OFL-1.1.
+- `CODE_OF_CONDUCT.md`: `CC-BY-4.0` (Contributor Covenant).
+- Fonts under `docs/assets/fonts/`: `OFL-1.1`.
 
 [`REUSE.toml`](REUSE.toml) maps every file to its licence and `reuse lint`
 verifies it; licence texts are in [`LICENSES/`](LICENSES/). See also
 [NOTICE](NOTICE) and [ADR-0005](docs/adr/0005-eupl-licence.md).
+
+## Further checks
+
+<!-- markdownlint-disable MD013 -->
+[![Security](https://img.shields.io/github/actions/workflow/status/plurano/template-native-gpu/security-scans.yml?branch=main&label=Security&style=for-the-badge&labelColor=111a35)](https://github.com/plurano/template-native-gpu/actions/workflows/security-scans.yml)
+[![OpenSSF Best Practices](https://img.shields.io/cii/level/16159?label=OpenSSF%20Best%20Practices&style=for-the-badge&labelColor=111a35)](https://www.bestpractices.dev/projects/16159)
+<!-- markdownlint-enable MD013 -->
+
+## Governance
 
 <!-- praetor:readme-governance:start -->
 ![HISS Adopted][praetor-hiss-badge]

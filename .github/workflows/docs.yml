@@ -4,9 +4,10 @@
 name: Docs site
 
 # Every pull request builds the site in strict mode, so a link to a page that
-# does not exist fails there. A link to a page that `exclude_docs` leaves out
-# does not, and links to other sites are not checked. The run on main exists
-# because required-checks expects this check on every commit it judges.
+# does not exist fails there; links to other sites are not checked. The run on
+# main exists because required-checks expects this check on every commit it
+# judges. docs-publish.yml publishes the site from main; it is a separate
+# workflow because required-checks accepts no skipped job.
 'on':
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -49,5 +50,7 @@ jobs:
           python-version: '3.14.11'
       - name: Install MkDocs Material
         run: pip install --require-hashes -r docs/requirements.txt
+      - name: Test the link hook
+        run: python3 -m unittest discover -s tools/docs
       - name: Build the site
         run: mkdocs build --strict
