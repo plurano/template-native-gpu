@@ -2,10 +2,12 @@
 # SPDX-License-Identifier: EUPL-1.2
 """Tests of the link hook: python3 -m unittest discover -s tools/docs."""
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from markdown import Markdown
 from markdown.treeprocessors import Treeprocessor
@@ -153,6 +155,51 @@ class StateTest(unittest.TestCase):
         on_page_markdown("text", nested, config, files)
         self.assertEqual(state.rewrite("../../src/lib.rs"), f"{FORGE}/blob/trunk/src/lib.rs")
         self.assertEqual(state.rewrite("../src/lib.rs"), "../src/lib.rs")
+
+    def test_published_source_follows_build_revision(self):
+        """Published links survive branch moves and reject a malformed revision."""
+        revision = "a" * 40
+        with patch.dict(os.environ, DOCS_SOURCE_REVISION=revision):
+            config = on_config(self.config())
+            (state,) = config["markdown_extensions"]
+            on_page_markdown("text", PAGE, config, [])
+            self.assertEqual(state.rewrite("../src/lib.rs"), f"{FORGE}/blob/{revision}/src/lib.rs")
+        for bad in ("", "main", "a" * 39, "a" * 41):
+            with patch.dict(os.environ, DOCS_SOURCE_REVISION=bad), self.assertRaises(ValueError):
+                on_config(self.config())
+
+    def test_deploy_only_retry_cannot_select_an_older_package(self):
+        """Only artifacts produced by this attempt may reach Pages."""
+        path = Path(__file__).resolve().parents[2] / ".github/workflows/docs-publish.yml"
+        self.check_publication(path)
+
+    def test_docs_build_without_pages(self):
+        """Opting out removes only the publish workflow, never the source-link tests."""
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "docs-publish.yml"
+            with self.assertRaises(unittest.SkipTest):
+                self.check_publication(path)
+            path.write_text("jobs: {}", encoding="utf-8")
+            with self.assertRaises(KeyError):
+                self.check_publication(path)
+
+    def check_publication(self, path: Path) -> None:
+        """Check attempt selection whenever the adopter ships a publish workflow."""
+        import yaml
+
+        try:
+            workflow = path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            self.skipTest("Pages publication is optional for template adopters")
+        jobs = yaml.safe_load(workflow)["jobs"]
+        upload = jobs["build"]["steps"][-1]
+        deploy = jobs["deploy"]["steps"][-1]
+        name = "github-pages-$" + "{{ github.run_attempt }}"
+        self.assertEqual(upload["with"]["name"], name)
+        self.assertEqual(deploy["with"]["artifact_name"], name)
+        build = jobs["build"]["steps"][-2]["run"]
+        self.assertIn("git rev-parse HEAD", build)
+        self.assertIn("DOCS_SOURCE_REVISION", build)
 
     def test_branch_name_with_a_slash_is_kept(self):
         """The whole name between edit/ and the docs folder is the branch."""
