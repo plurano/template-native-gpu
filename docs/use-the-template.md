@@ -69,10 +69,10 @@ Rename these identifiers consistently across the tree. Mind the case forms
    [`mkdocs.yml`](../mkdocs.yml) currently holds the values of this template's
    own site rather than placeholder tokens. In `mkdocs.yml`, replace the site
    name (`site_name`), description (`site_description`), address (`site_url`),
-   repository (`repo_url` and `repo_name`) and `nav`. Local previews use the branch in
-   `edit_uri` for source links. Published guides link to the commit that built
-   the site. If you publish from another branch, update `edit_uri` and the
-   publish workflow together.
+   repository (`repo_url` and `repo_name`) and `nav`. Local previews use
+   the branch in `edit_uri` for source links. Published guides link to the
+   commit that built the site. If you publish from another branch,
+   update `edit_uri` and the publish workflow together.
 
 5. **Point the public links at your repository.** Replace
    `plurano/template-native-gpu` and `plurano.github.io/template-native-gpu` in
