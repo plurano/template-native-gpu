@@ -31,7 +31,7 @@ jobs:
   build-artifacts:
     name: Build release artifacts
     runs-on: ubuntu-26.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     permissions:
       contents: read
       id-token: write # Sigstore signing certificate for the attestation
@@ -40,10 +40,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
+      # WHY: a dispatched tag can predate the install script, so it comes from the commit of this workflow.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ci-tools
+          sparse-checkout: scripts/ci
+          persist-credentials: false
       - name: Install build deps
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y meson ninja-build pkg-config glslang-tools
+        timeout-minutes: 15
+        run: sudo ci-tools/scripts/ci/apt-install.sh meson ninja-build pkg-config glslang-tools
       - name: Build (release)
         run: |
           meson setup --werror build --buildtype=release

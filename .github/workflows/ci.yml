@@ -39,8 +39,8 @@ jobs:
   build-test:
     name: build + test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # Archive steps cap at 15 + 5 + 10 minutes, FFmpeg steps at 5 + 5 + 5 + 10 + 30; the others take about 1 minute.
-    timeout-minutes: 90
+    # Base install caps at 15 minutes, 32-bit steps at 15 + 5, archive steps at 15 + 5 + 10, FFmpeg steps at 5 + 15 + 5 + 10 + 30; the others take about 1 minute.
+    timeout-minutes: 140
     strategy:
       fail-fast: false
       matrix:
@@ -49,9 +49,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install deps (Linux)
         if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y meson ninja-build pkg-config glslang-tools
+        timeout-minutes: 15
+        run: sudo scripts/ci/apt-install.sh meson ninja-build pkg-config glslang-tools
       - name: Install deps (macOS)
         if: runner.os == 'macOS'
         run: brew install meson ninja pkg-config glslang
@@ -67,12 +66,15 @@ jobs:
           meson compile -C build-gpu
       - name: Test (full-gpu-matrix example)
         run: meson test -C build-gpu --print-errorlogs
+      - name: Install 32-bit toolchain (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 15
+        run: sudo scripts/ci/apt-install.sh g++-multilib
       # WHY: unsigned long is 64-bit on these runners; a 32-bit build sees a narrowed SYCL area wrap.
       - name: SYCL selector test, 32-bit build (Linux)
         if: runner.os == 'Linux'
         timeout-minutes: 5
         run: |
-          sudo apt-get install -y --no-install-recommends g++-multilib
           meson setup --werror build-m32 examples/full-gpu-matrix/core \
             -Dc_args=-m32 -Dcpp_args=-m32 -Dc_link_args=-m32 -Dcpp_link_args=-m32
           meson test -C build-m32 --print-errorlogs sycl-dispatch-strategy
@@ -117,9 +119,9 @@ jobs:
           persist-credentials: false
       - name: Install FFmpeg lane dependencies (Linux)
         if: runner.os == 'Linux'
-        timeout-minutes: 5
+        timeout-minutes: 15
         run: |
-          sudo apt-get install -y --no-install-recommends \
+          sudo scripts/ci/apt-install.sh \
             libvulkan-dev libshaderc-dev mesa-vulkan-drivers nasm clang-tools-21
       # WHY: the FFmpeg lane installs libproject into its own prefix and leaves the build dir untouched.
       - name: Build and install libproject for FFmpeg (Linux)

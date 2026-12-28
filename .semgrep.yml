@@ -191,3 +191,70 @@ rules:
       and build-args containing BUILDKIT_ATTEST_SBOM, BUILDKIT_SYNTAX or expressions.
     languages: [yaml]
     severity: ERROR
+
+  - id: ci-direct-package-install
+    pattern-either:
+      - patterns:
+          - pattern: |
+              run: $CMD
+          - metavariable-pattern:
+              metavariable: $CMD
+              language: bash
+              patterns:
+                - pattern-either:
+                    - patterns:
+                        - pattern-either:
+                            - pattern: $APT ... $SUB ...
+                            - patterns:
+                                - pattern: $PRE ... $APT ... $SUB ...
+                                # WHY: these commands only print or search text; any other wrapper counts.
+                                - metavariable-regex:
+                                    metavariable: $PRE
+                                    regex: '^(?!(?:/(?:usr/)?bin/)?(?:echo|printf|[ef]?grep|rg|git)$)'
+                        # WHY: quotes and backslashes may split a word, as in a"pt-get".
+                        - metavariable-regex:
+                            metavariable: $APT
+                            regex: '^(?:.*/)?["''\\]*a["''\\]*p["''\\]*t(?:["''\\]*-["''\\]*g["''\\]*e["''\\]*t|["''\\]*i["''\\]*t["''\\]*u["''\\]*d["''\\]*e)?["''\\]*$'
+                        - metavariable-regex:
+                            metavariable: $SUB
+                            regex: '^["''\\]*(?:(?:r["''\\]*e["''\\]*)?i["''\\]*n["''\\]*s["''\\]*t["''\\]*a["''\\]*l["''\\]*l|b["''\\]*u["''\\]*i["''\\]*l["''\\]*d["''\\]*-["''\\]*d["''\\]*e["''\\]*p)["''\\]*$'
+                    - patterns:
+                        - pattern-either:
+                            - pattern: $SHELL ... $SCRIPT ...
+                            - patterns:
+                                - pattern: $PRE ... $SHELL ... $SCRIPT ...
+                                - metavariable-regex:
+                                    metavariable: $PRE
+                                    regex: '^(?!(?:/(?:usr/)?bin/)?(?:echo|printf|[ef]?grep|rg|git)$)'
+                        - metavariable-regex:
+                            metavariable: $SHELL
+                            regex: '^(?:.*/)?(?:ba|da)?sh$'
+                        - metavariable-regex:
+                            metavariable: $SCRIPT
+                            regex: '(?s)^["'']?(?:.*[\s;&|(/])?(?:apt|apt-get|aptitude)["'']?\s(?:\\\n|[^;&|#\n])*?\b(?:(?:re)?install|build-dep)(?![-\w])'
+      # WHY: the bash parser rejects workflow expressions and cuts a word split over two lines;
+      # a shell can also run what a command prints. Such steps are matched as text, which cannot show
+      # what is only printed, so an install outside a full-line comment is refused.
+      - patterns:
+          - pattern: |
+              run: $CMD
+          - metavariable-regex:
+              metavariable: $CMD
+              regex: '(?s).*(?:\$\{\{|\S\\\n|<\(|<<<|(?<![-\w.])eval\s|\S[ \t]*\|&?\s*[^|\n]*(?<![-\w.])(?:ba|da)?sh(?![-\w.])|(?<![-\w.])(?:ba|da)?sh(?![-\w.])[^\n]*<<)'
+          - metavariable-regex:
+              metavariable: $CMD
+              regex: '(?s)^(?:.*\n)?(?![ \t]*#)(?:[^\n]*[^-\w\n])?a(?:["''\\]|\\\n[ \t]*)*p(?:["''\\]|\\\n[ \t]*)*t(?:(?:["''\\]|\\\n[ \t]*)*-(?:["''\\]|\\\n[ \t]*)*g(?:["''\\]|\\\n[ \t]*)*e(?:["''\\]|\\\n[ \t]*)*t|(?:["''\\]|\\\n[ \t]*)*i(?:["''\\]|\\\n[ \t]*)*t(?:["''\\]|\\\n[ \t]*)*u(?:["''\\]|\\\n[ \t]*)*d(?:["''\\]|\\\n[ \t]*)*e)?(?:["''\\]|\\\n[ \t]*)*\s(?:\\\n|"[^"\n]*"|''[^''\n]*''|[^;&|#"''\n])*?(?<![-\w])["''\\]*(?:(?:r(?:["''\\]|\\\n[ \t]*)*e(?:["''\\]|\\\n[ \t]*)*)?i(?:["''\\]|\\\n[ \t]*)*n(?:["''\\]|\\\n[ \t]*)*s(?:["''\\]|\\\n[ \t]*)*t(?:["''\\]|\\\n[ \t]*)*a(?:["''\\]|\\\n[ \t]*)*l(?:["''\\]|\\\n[ \t]*)*l|b(?:["''\\]|\\\n[ \t]*)*u(?:["''\\]|\\\n[ \t]*)*i(?:["''\\]|\\\n[ \t]*)*l(?:["''\\]|\\\n[ \t]*)*d(?:["''\\]|\\\n[ \t]*)*-(?:["''\\]|\\\n[ \t]*)*d(?:["''\\]|\\\n[ \t]*)*e(?:["''\\]|\\\n[ \t]*)*p)(?![-\w])'
+    paths:
+      include:
+        - "**/.github/workflows/*.yml"
+        - "**/.github/workflows/*.yaml"
+        - "**/.github/actions/**/*.yml"
+        - "**/.github/actions/**/*.yaml"
+    message: >
+      Install packages in CI with scripts/ci/apt-install.sh. It retries on
+      another mirror; a direct install fails the job when one mirror is slow.
+      Give the step a limit above 10 minutes, enough for all four attempts.
+      If the step only prints the command, move its workflow expression to env
+      and a shell that reads other text to its own step.
+    languages: [yaml]
+    severity: ERROR

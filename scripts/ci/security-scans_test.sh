@@ -23,6 +23,7 @@ work_dir="$(mktemp -d "${TMPDIR:-/tmp}/project-security-test.XXXXXX")"
 readonly work_dir
 trap 'rm -rf "$work_dir"' EXIT
 
+# expect_failure NEEDLE COMMAND... — the command must exit 1 and print NEEDLE.
 expect_failure() {
   local needle="$1"
   shift
@@ -31,14 +32,39 @@ expect_failure() {
   output="$("$@" 2>&1)"
   status=$?
   set -e
-  if [[ $status -eq 0 ]]; then
-    printf 'expected command to fail, but exited 0: %s\noutput:\n%s\n' "$*" "$output" >&2
+  # Both scanners exit 1 on a finding; another code is a scan that did not run.
+  if [[ $status -ne 1 ]]; then
+    printf 'expected exit 1, got %s: %s\noutput:\n%s\n' "$status" "$*" "$output" >&2
     exit 1
   fi
   if [[ "$output" != *"$needle"* ]]; then
     printf 'expected error output to contain %q\ngot:\n%s\n' "$needle" "$output" >&2
     exit 1
   fi
+}
+
+# expect_scan pass|fail RULE ROOT — scan ROOT; fail means RULE must refuse it.
+expect_scan() {
+  if [[ "$1" == fail ]]; then
+    expect_failure "$2" "$repo_root/scripts/ci/semgrep-scan.sh" "$3"
+  else
+    "$repo_root/scripts/ci/semgrep-scan.sh" "$3"
+  fi
+}
+
+# expect_run pass|fail NAME FILE LINE... — scan FILE with one step made of these lines.
+expect_run() {
+  if (($# < 4)); then
+    printf 'expect_run needs a verdict, name, file and step line, got: %s\n' "$*" >&2
+    exit 2
+  fi
+  local root="$work_dir/run-$2"
+  mkdir -p "$(dirname "$root/$3")"
+  {
+    printf 'steps:\n  - name: apt-get install by name\n'
+    printf '    %s\n' "${@:4}"
+  } >"$root/$3"
+  expect_scan "$1" 'ci-direct-package-install' "$root"
 }
 
 # expect_step pass|fail NAME USES [INPUT...] — scan a workflow with that step.
@@ -53,11 +79,7 @@ expect_step() {
     fi
     printf '      - uses: actions/checkout@v7\n'
   } >"$root/.github/workflows/w.yml"
-  if [[ "$1" == fail ]]; then
-    expect_failure 'docker-builder-image-unpinned' "$repo_root/scripts/ci/semgrep-scan.sh" "$root"
-  else
-    "$repo_root/scripts/ci/semgrep-scan.sh" "$root"
-  fi
+  expect_scan "$1" 'docker-builder-image-unpinned' "$root"
 }
 
 case "$mode" in
@@ -129,6 +151,73 @@ EOF2
     expect_step pass sbom-off-double "$build" 'sbom: "false"'
     expect_step pass sbom-off-single "$build" "sbom: 'false'"
     expect_step pass sbom-digest "$build" 'push: true' "sbom: generator=a/b:1$digest_pin" 'provenance: mode=max'
+    # One slow mirror fails a direct package install; the script retries on another.
+    workflow='.github/workflows/w.yml'
+    action='.github/actions/a/action.yml'
+    expect_run fail apt-get "$workflow" 'run: sudo apt-get install -y b'
+    expect_run fail apt-get-action "$action" 'shell: bash' 'run: sudo apt-get install -y b'
+    expect_run fail apt-yaml-suffix '.github/workflows/w.yaml' 'run: apt install b'
+    expect_run fail aptitude "$workflow" 'run: true && aptitude install b'
+    expect_run fail apt-get-path "$workflow" 'run: DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install b'
+    expect_run fail apt-get-quoted "$workflow" 'run: "sudo apt-get install b"'
+    expect_run fail apt-get-options "$workflow" 'run: |' '  sudo apt-get update' '  sudo apt-get -y -o X=1 install b'
+    expect_run fail apt-get-continued "$workflow" 'run: |' $'  sudo apt-get \\\n        install b'
+    expect_run fail apt-get-folded "$workflow" 'run: >-' '  sudo apt-get update &&' '  sudo apt-get -y' '  install b'
+    expect_run fail apt-get-plain-folded "$workflow" 'run: sudo apt-get' '  install b'
+    expect_run fail apt-get-quoted-command "$workflow" 'run: |' '  sudo "apt-get" install b'
+    expect_run fail apt-get-quoted-install "$workflow" 'run: |' "  sudo apt-get -y 'install' b"
+    expect_run fail apt-get-after-echo "$workflow" 'run: |' '  echo start && sudo apt-get install b'
+    expect_run fail apt-get-quoted-hash "$workflow" 'run: |' '  note=" # x"; sudo apt-get install b'
+    expect_run fail apt-get-escaped-quote "$workflow" 'run: |' '  note="\" # x"; sudo apt-get install b'
+    expect_run fail apt-get-folded-hash "$workflow" 'run: >-' "  note=' # x';" '  sudo apt-get install b'
+    expect_run fail apt-get-action-yaml '.github/actions/a/action.yaml' 'shell: bash' 'run: sudo apt-get install -y b'
+    expect_run fail apt-get-quoted-option "$workflow" 'run: |' '  sudo apt-get -o "A=b;c" 2>&1 install b'
+    expect_run fail apt-get-build-dep "$workflow" 'run: sudo apt-get build-dep b'
+    expect_run pass apt-get-grep "$workflow" 'run: |' '  grep -rn "apt-get install" docs'
+    expect_run pass apt-get-printed-in-if "$workflow" 'run: |' '  if true; then echo "run; apt-get install b"; fi'
+    expect_run pass apt-get-remove "$workflow" 'run: sudo apt-get remove install-info'
+    expect_run pass apt-get-quoted-comment "$workflow" 'run: |' '  true "a" # "b; sudo apt-get install b"'
+    expect_run fail apt-get-assigned-grep "$workflow" 'run: grep=1 sudo apt-get install b'
+    expect_run fail apt-get-assigned-grep-block "$workflow" 'run: |' '  grep=1 sudo apt-get install b'
+    expect_run fail apt-get-echo-named-tool "$workflow" 'run: echo-args sudo apt-get install b'
+    expect_run fail apt-get-reinstall "$workflow" 'run: sudo apt-get reinstall b'
+    expect_run fail apt-get-inner-hash "$workflow" 'run: |' '  true a#b; sudo apt-get install b'
+    expect_run pass apt-get-printf "$workflow" 'run: |' '  printf "%s\n" "apt-get install b"'
+    expect_run pass apt-get-grep-condition "$workflow" 'run: |' '  if grep -q "apt-get install" f; then true; fi'
+    expect_run fail apt-get-folded-comment "$workflow" 'run: > # note' '  sudo apt-get' '  install b'
+    expect_run fail apt-get-split-command "$workflow" 'run: |' '  sudo a"pt-get" install b'
+    expect_run fail apt-get-split-line "$workflow" 'run: |' $'  sudo apt-\\\n      get install b'
+    expect_run fail apt-get-split-install "$workflow" 'run: >-' "  sudo apt-get in'stall' b"
+    expect_run fail apt-get-substitution "$workflow" 'run: |' "  X=1 echo \"\$(sudo apt-get install b)\""
+    expect_run fail apt-get-shell-string "$workflow" 'run: |' '  sudo bash -c "apt-get update && apt-get install b"'
+    expect_run fail apt-get-expression "$workflow" "run: sudo apt-get install \${{ matrix.b }}"
+    expect_run fail apt-get-after-expression "$workflow" 'run: |' "  echo \"\${{ a || 'x' }}\"; sudo apt-get install b"
+    expect_run pass apt-get-assigned-echo "$workflow" 'run: |' '  X=1 echo "apt-get install b"'
+    expect_run pass apt-get-folded-print "$workflow" 'run: >-' '  if grep -q' '  "apt-get install" f; then true; fi'
+    expect_run pass apt-get-here-document "$workflow" 'run: |' '  cat <<EOF' '  apt-get install b' '  EOF'
+    expect_run pass apt-update-expression "$workflow" 'run: |' "  sudo apt-get update # \${{ a }}" '  npm install b'
+    expect_run fail apt-get-case "$workflow" 'run: |' "  case \"\$X\" in a) apt-get install b ;; esac"
+    expect_run pass apt-get-echo-words "$workflow" 'run: echo apt-get install b'
+    expect_run pass apt-get-printf-words "$workflow" 'run: |' '  printf "%s\n" apt-get install b'
+    expect_run pass apt-get-echo-path "$workflow" 'run: /bin/echo apt-get install b'
+    expect_run fail apt-get-unknown-echo-path "$workflow" 'run: /opt/x/echo apt-get install b'
+    # A shell runs the text that a print command sends to it.
+    expect_run fail apt-get-piped-shell "$workflow" 'run: /bin/echo apt-get install b | sh'
+    expect_run fail apt-get-piped-sudo-shell "$workflow" 'run: |' '  echo apt-get install b |' '    sudo bash -e'
+    expect_run fail apt-get-eval "$workflow" 'run: |' "  eval \"\$(echo apt-get install b)\""
+    expect_run fail apt-get-shell-here-document "$workflow" 'run: |' '  bash <<EOF' '  apt-get install b' '  EOF'
+    expect_run pass apt-get-printed-pipe "$workflow" 'run: |' '  echo "apt-get install b" | tee notes.sh'
+    # A step with a workflow expression is matched as text, so printed text is refused too.
+    expect_run fail apt-get-echo-expression "$workflow" "run: echo \"x; apt-get install \${{ matrix.b }}\""
+    expect_run pass apt-get-echo-env "$workflow" 'env:' "  B: \${{ matrix.b }}" "run: echo \"x; apt-get install \$B\""
+    expect_run fail apt-get-split-expression "$workflow" 'run: |' $'  sudo apt-\\\n      get install ${{ matrix.b }}'
+    expect_run pass apt-get-comment-expression "$workflow" 'run: |' '  # apt-get install b' "  true \${{ matrix.b }}"
+    expect_run fail apt-get-assigned-expression "$workflow" "run: grep=1 sudo apt-get install \${{ matrix.b }}"
+    expect_run pass apt-get-printed "$workflow" 'run: |' '  echo "apt-get install b"'
+    expect_run pass apt-get-comment "$workflow" 'run: |' '  true # apt-get install b'
+    expect_run pass apt-next-key "$workflow" 'run: sudo apt-get update' 'id: npm install b'
+    expect_run pass apt-script "$workflow" 'run: sudo scripts/ci/apt-install.sh b'
+    expect_run pass apt-update-only "$workflow" 'run: |' '  sudo apt-get update' '  npm install b'
     printf 'semgrep scan policy tests passed\n'
     ;;
   gitleaks-scan)
