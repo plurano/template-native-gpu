@@ -170,10 +170,28 @@ class StateTest(unittest.TestCase):
 
     def test_deploy_only_retry_cannot_select_an_older_package(self):
         """Only artifacts produced by this attempt may reach Pages."""
+        path = Path(__file__).resolve().parents[2] / ".github/workflows/docs-publish.yml"
+        self.check_publication(path)
+
+    def test_docs_build_without_pages(self):
+        """Opting out removes only the publish workflow, never the source-link tests."""
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "docs-publish.yml"
+            with self.assertRaises(unittest.SkipTest):
+                self.check_publication(path)
+            path.write_text("jobs: {}", encoding="utf-8")
+            with self.assertRaises(KeyError):
+                self.check_publication(path)
+
+    def check_publication(self, path: Path) -> None:
+        """Check attempt selection whenever the adopter ships a publish workflow."""
         import yaml
 
-        path = Path(__file__).resolve().parents[2] / ".github/workflows/docs-publish.yml"
-        jobs = yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]
+        try:
+            workflow = path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            self.skipTest("Pages publication is optional for template adopters")
+        jobs = yaml.safe_load(workflow)["jobs"]
         upload = jobs["build"]["steps"][-1]
         deploy = jobs["deploy"]["steps"][-1]
         name = "github-pages-$" + "{{ github.run_attempt }}"
