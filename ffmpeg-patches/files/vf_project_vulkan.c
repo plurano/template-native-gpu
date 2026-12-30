@@ -36,6 +36,7 @@
 #include "libavutil/mem.h"
 #include "libavutil/opt.h"
 #include "libavutil/pixdesc.h"
+#include "libavutil/pixfmt.h"
 #include "libavfilter/vulkan_filter.h"
 
 #include "libavfilter/filters.h"
@@ -101,11 +102,14 @@ static int load_shader(ProjectVulkanContext *s)
     FFVulkanContext *vkctx = &s->vkctx;
     FFVulkanShader *shd = &s->shd;
     const int planes = av_pix_fmt_count_planes(vkctx->output_format);
-    if (planes <= 0 || planes > AV_NUM_DATA_POINTERS)
+    if (planes <= 0 || planes > AV_VIDEO_MAX_PLANES)
         return AVERROR(EINVAL);
 
-    /* Each local z index selects one plane, including subsampled chroma. */
-    uint32_t size[] = { 16, 8, (uint32_t)planes };
+    /* Each local z index selects a plane. Fit even the Vulkan 1.0 minimum. */
+    enum { TILE_X = 8, TILE_Y = 4 };
+    _Static_assert(TILE_X * TILE_Y * AV_VIDEO_MAX_PLANES <= 128,
+                   "Workgroup exceeds the portable invocation limit");
+    uint32_t size[] = { TILE_X, TILE_Y, (uint32_t)planes };
     int err = ff_vk_shader_load(shd, VK_SHADER_STAGE_COMPUTE_BIT, NULL, size, 0);
     if (err < 0)
         return err;

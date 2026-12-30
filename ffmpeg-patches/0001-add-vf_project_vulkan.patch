@@ -19,10 +19,10 @@ ADR: docs/adr/0003-ffmpeg-patch-stack.md
  configure                            |   3 +
  libavfilter/Makefile                 |   1 +
  libavfilter/allfilters.c             |   1 +
- libavfilter/vf_project_vulkan.c      | 302 +++++++++++++++++++++++++++
+ libavfilter/vf_project_vulkan.c      | 306 +++++++++++++++++++++++++++
  libavfilter/vulkan/Makefile          |   1 +
  libavfilter/vulkan/project.comp.glsl |  40 ++++
- 6 files changed, 348 insertions(+)
+ 6 files changed, 352 insertions(+)
  create mode 100644 libavfilter/vf_project_vulkan.c
  create mode 100644 libavfilter/vulkan/project.comp.glsl
 
@@ -73,10 +73,10 @@ index 931ac8481e0c6c6ecdc43328df999726f85ec873..21fbffc52d0a3b5d18835c2a420c1fea
  extern const FFFilter ff_vf_phase;
 diff --git a/libavfilter/vf_project_vulkan.c b/libavfilter/vf_project_vulkan.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..ee54d946e85eb4db84f707f53a7b4c7fbd911805
+index 0000000000000000000000000000000000000000..85cbeac8d3e6806a24584df7458d928d2e1fdda0
 --- /dev/null
 +++ b/libavfilter/vf_project_vulkan.c
-@@ -0,0 +1,302 @@
+@@ -0,0 +1,306 @@
 +/*
 + * Copyright 2026 The PROJECT Authors
 + *
@@ -115,6 +115,7 @@ index 0000000000000000000000000000000000000000..ee54d946e85eb4db84f707f53a7b4c7f
 +#include "libavutil/mem.h"
 +#include "libavutil/opt.h"
 +#include "libavutil/pixdesc.h"
++#include "libavutil/pixfmt.h"
 +#include "libavfilter/vulkan_filter.h"
 +
 +#include "libavfilter/filters.h"
@@ -180,11 +181,14 @@ index 0000000000000000000000000000000000000000..ee54d946e85eb4db84f707f53a7b4c7f
 +    FFVulkanContext *vkctx = &s->vkctx;
 +    FFVulkanShader *shd = &s->shd;
 +    const int planes = av_pix_fmt_count_planes(vkctx->output_format);
-+    if (planes <= 0 || planes > AV_NUM_DATA_POINTERS)
++    if (planes <= 0 || planes > AV_VIDEO_MAX_PLANES)
 +        return AVERROR(EINVAL);
 +
-+    /* Each local z index selects one plane, including subsampled chroma. */
-+    uint32_t size[] = { 16, 8, (uint32_t)planes };
++    /* Each local z index selects a plane. Fit even the Vulkan 1.0 minimum. */
++    enum { TILE_X = 8, TILE_Y = 4 };
++    _Static_assert(TILE_X * TILE_Y * AV_VIDEO_MAX_PLANES <= 128,
++                   "Workgroup exceeds the portable invocation limit");
++    uint32_t size[] = { TILE_X, TILE_Y, (uint32_t)planes };
 +    int err = ff_vk_shader_load(shd, VK_SHADER_STAGE_COMPUTE_BIT, NULL, size, 0);
 +    if (err < 0)
 +        return err;
