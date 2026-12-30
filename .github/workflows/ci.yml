@@ -107,12 +107,13 @@ jobs:
             -Dtidy_sycl=true "-Dtidy_sycl_include=$sycl_headers"
           meson compile -C build-sycl-archive -j 2
       - name: Check out FFmpeg for the Vulkan filter lane (Linux)
+        id: ffmpeg
         if: runner.os == 'Linux'
         timeout-minutes: 5
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: FFmpeg/FFmpeg
-          ref: 239f2c733de417201d7ad3b3b8b0d9b63285b2b1 # n8.1.1
+          ref: 74e4393595cf2b5857f0da925c4e0dd74ea306e5 # n9.1
           path: build-ffmpeg/source
           persist-credentials: false
       - name: Install FFmpeg lane dependencies (Linux)
@@ -120,7 +121,7 @@ jobs:
         timeout-minutes: 5
         run: |
           sudo apt-get install -y --no-install-recommends \
-            libvulkan-dev libshaderc-dev mesa-vulkan-drivers nasm clang-tools-21
+            libvulkan-dev glslc mesa-vulkan-drivers nasm clang-tools-21
       # WHY: the FFmpeg lane installs libproject into its own prefix and leaves the build dir untouched.
       - name: Build and install libproject for FFmpeg (Linux)
         if: runner.os == 'Linux'
@@ -135,7 +136,7 @@ jobs:
         env:
           FFMPEG_REPO: ${{ github.workspace }}/build-ffmpeg/source
           WORKTREE: ${{ github.workspace }}/build-ffmpeg/generate
-          BASE_TAG: 239f2c733de417201d7ad3b3b8b0d9b63285b2b1
+          BASE_TAG: ${{ steps.ffmpeg.outputs.commit }}
         run: |
           bash ffmpeg-patches/generate.sh
           patch_status="$(git status --porcelain -- ffmpeg-patches/)"
@@ -154,7 +155,7 @@ jobs:
           PKG_CONFIG_PATH: ${{ github.workspace }}/build-ffmpeg/prefix/lib/pkgconfig
           LD_LIBRARY_PATH: ${{ github.workspace }}/build-ffmpeg/prefix/lib
           INTERCEPT_BUILD: intercept-build-21
-          BASE_TAG: 239f2c733de417201d7ad3b3b8b0d9b63285b2b1
+          BASE_TAG: ${{ steps.ffmpeg.outputs.commit }}
           KEEP_WORKTREE: "1"
           DISABLE_AUTODETECT: "1"
           # Mesa software Vulkan device; the runner has no GPU.
