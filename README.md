@@ -14,7 +14,7 @@ For people who want the build, tests, checks and docs in place on day one.
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/assets/readme-phone.png">
-  <img src="docs/assets/readme.png" width="100%" alt="An open casting mould beside a furnace and five gears">
+  <img src="docs/assets/readme.png" width="100%" alt="template-native-gpu — one mould, many builds. An open casting mould beside a furnace and five gears.">
 </picture>
 
 </div>
