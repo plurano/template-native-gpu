@@ -95,6 +95,7 @@ static int config_input(AVFilterLink *inlink)
 extern const unsigned char ff_project_comp_spv_data[];
 extern const unsigned int ff_project_comp_spv_len;
 
+/* Bind the input and output planes and link the shader compiled by FFmpeg. */
 static int load_shader(ProjectVulkanContext *s)
 {
     FFVulkanContext *vkctx = &s->vkctx;

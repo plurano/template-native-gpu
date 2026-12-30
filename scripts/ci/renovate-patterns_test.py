@@ -46,6 +46,7 @@ class FFmpegPinTest(unittest.TestCase):
     """Track one checkout for both patch generation and replay."""
 
     def test_ffmpeg_tag_and_commit(self) -> None:
+        """Reject foreign checkouts, truncated commits and development tags."""
         config = json.loads((ROOT / "renovate.json").read_text(encoding="utf-8"))
         path = ".github/workflows/ci.yml"
         workflow = (ROOT / path).read_text(encoding="utf-8")
