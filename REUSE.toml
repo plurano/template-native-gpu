@@ -62,6 +62,8 @@ path = [
     "docs/stylesheets/**",
     "docs/requirements.in",
     "docs/requirements.txt",
+    "docs/assets/readme.png",
+    "docs/assets/readme-phone.png",
     "docs/assets/fonts/*/vendor.json",
 ]
 SPDX-FileCopyrightText = "2026 lusoris <lusoris@pm.me>"
