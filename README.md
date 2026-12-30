@@ -22,7 +22,7 @@ For people who want the build, tests, checks and docs in place on day one.
 > **Status of `main`:** a [release](https://github.com/plurano/template-native-gpu/releases) can be behind it.
 > Release 0.2.0 has only a placeholder for the FFmpeg patch.
 > CI builds and tests `libproject` (append-only side-data ABI), the FFmpeg
-> `n8.1.1` Vulkan filter patches and the GPU dispatch layer.
+> `n9.1` Vulkan filter patches and the GPU dispatch layer.
 > Nothing runs on a GPU there: CUDA, HIP and SYCL are tested as stubs, Metal
 > is compiled on macOS, and the Vulkan reference shader is compiled only.
 > With its SDK enabled, only SYCL runs a kernel; the CUDA, HIP and Metal code

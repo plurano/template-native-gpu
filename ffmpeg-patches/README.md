@@ -2,7 +2,7 @@
 # PROJECT FFmpeg patch stack
 
 Native `vf_project_*` Vulkan compute filters, shipped as a stack of patches
-against **FFmpeg n8.1.1**. The filters link **libproject** (the shared interop
+against **FFmpeg n9.1**. The filters link **libproject** (the shared interop
 ABI + filter contracts) so a single filtergraph can carry the PROJECT side-data
 blob straight through to a hardware encoder, and a downstream consumer can read
 it. See [docs/adr/0003-ffmpeg-patch-stack.md](../docs/adr/0003-ffmpeg-patch-stack.md).
@@ -23,8 +23,8 @@ it. See [docs/adr/0003-ffmpeg-patch-stack.md](../docs/adr/0003-ffmpeg-patch-stac
 
 ## Prerequisites
 
-- A Vulkan SDK / loader + headers and a SPIR-V compiler (libshaderc or
-  libglslang) — FFmpeg's `spirv_library`.
+- A Vulkan SDK / loader + headers and a SPIR-V compiler (glslc or
+  glslangValidator) — FFmpeg's `spirv_compiler`.
 - **libproject installed and visible to pkg-config**
   (`pkg-config --exists libproject`). Build it from the repo root:
   `meson setup build && ninja -C build && ninja -C build install`.
@@ -32,8 +32,8 @@ it. See [docs/adr/0003-ffmpeg-patch-stack.md](../docs/adr/0003-ffmpeg-patch-stac
 ## Apply
 
 ```bash
-cd /path/to/ffmpeg            # a pristine n8.1.1 checkout
-git reset --hard n8.1.1
+cd /path/to/ffmpeg            # a pristine n9.1 checkout
+git reset --hard n9.1
 for p in /path/to/template-native-gpu/ffmpeg-patches/0*.patch; do
     git am --3way "$p" || break
 done
@@ -45,12 +45,12 @@ stack is cumulative and later patches' context can depend on earlier ones.
 ## Configure + build
 
 ```bash
-./configure --enable-vulkan --enable-libshaderc          # filter auto-enables
+./configure --enable-vulkan          # filter auto-enables
 make -j libavfilter/vf_project_vulkan.o                  # single-TU check
 make -j                                                  # full build
 ```
 
-When Vulkan, `project_vulkan_filter` and `spirv_library` are enabled,
+When Vulkan, `project_vulkan_filter` and `spirv_compiler` are enabled,
 `configure` stops if `require_pkg_config` cannot find and link
 `libproject >= 0.1.0`. Install libproject where pkg-config can see it
 (`--prefix=/usr`, or set `PKG_CONFIG_PATH`) before configuring FFmpeg.
@@ -58,7 +58,7 @@ When Vulkan, `project_vulkan_filter` and `spirv_library` are enabled,
 ## Regenerate
 
 ```bash
-FFMPEG_REPO=/path/to/ffmpeg BASE_TAG=n8.1.1 ./generate.sh
+FFMPEG_REPO=/path/to/ffmpeg BASE_TAG=n9.1 ./generate.sh
 ```
 
 Edit the sources under `files/`, rerun `generate.sh`, and commit both the
@@ -71,17 +71,10 @@ sources and the regenerated `*.patch` in the same change.
   `vf_project_vulkan` rejects formats with padding above the sample
   (`yuv420p10le`) or below it (`p010`, `p012`). `check_unsupported_format`
   in `test/build-and-run.sh` checks the refusal for `yuv420p10le` and `p010le`.
-- **Hang after a failed image view (FFmpeg n8.1.1).** If creating an image
-  view fails after an earlier frame was submitted, closing the filter waits
-  forever: `ff_vk_filter_process_simple` resets the execution fence before it
-  creates the views, and its failure path leaves the fence unsignaled. FFmpeg
-  fixed this in commit a1c83c513f3c ("vulkan: carry the execution context's
-  busy state in a timeline semaphore"); the first release that contains it is
-  n9.1.
-- **Leaked command pools (FFmpeg n8.1.1 and master).** If
+- **Leaked command pools (FFmpeg n9.1).** If
   `ff_vk_exec_pool_init` fails while allocating command buffers, its cleanup
-  skips the command pools it already created, so they leak. The fix is going
-  to FFmpeg upstream.
+  skips the command pools it already created, so they leak. The shared FFmpeg patch series v0.8.0
+  fixes this in patch 0046. The template tests against pristine n9.1.
 
 ## License
 

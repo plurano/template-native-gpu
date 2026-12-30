@@ -12,7 +12,7 @@ algorithm and keep the build wiring, ABI framing and CI gates.
   ([`libproject/`](../libproject/)) with an append-only side-data interop ABI
   and a `proj_hello_mean` stub, a single Vulkan reference compute shader
   ([`libproject/shaders/project.comp`](../libproject/shaders/project.comp)),
-  and an FFmpeg `n8.1.1` patch stack ([`ffmpeg-patches/`](../ffmpeg-patches/)).
+  and an FFmpeg `n9.1` patch stack ([`ffmpeg-patches/`](../ffmpeg-patches/)).
   This is what `meson setup build` builds.
 - **Full GPU matrix**
   ([`examples/full-gpu-matrix/`](../examples/full-gpu-matrix/README.md)) —
