@@ -12,6 +12,11 @@ For people who want the build, tests, checks and docs in place on day one.
 
 [Documentation](https://plurano.github.io/template-native-gpu/) · [Releases](https://github.com/plurano/template-native-gpu/releases) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Support](SUPPORT.md)
 
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/readme-phone.png">
+  <img src="docs/assets/readme.png" width="100%" alt="An open casting mould beside a furnace and five gears">
+</picture>
+
 </div>
 
 > **Status of `main`:** a [release](https://github.com/plurano/template-native-gpu/releases) can be behind it.
