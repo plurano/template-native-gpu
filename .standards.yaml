@@ -1,11 +1,11 @@
 ---
 version: 1
 repository:
-  owner: golusoris
+  owner: plurano
   name: template-native-gpu
   visibility: ""
   description: ""
-  homepage: ""
+  homepage: "https://plurano.github.io/template-native-gpu/"
   topics: []
 adoption:
   decline:

@@ -1,5 +1,5 @@
 <!-- markdownlint-disable MD013 -->
-# golusoris/template-native-gpu Agent Operating Harness
+# plurano/template-native-gpu Agent Operating Harness
 
 Run read-only: file edits, state mutations, commits prohibited. Mutating steps dropped; prohibitions kept.
 

@@ -1,4 +1,4 @@
-# Paperclip Operating Rules (golusoris/template-native-gpu)
+# Paperclip Operating Rules (plurano/template-native-gpu)
 
 ## Operating Contract
 

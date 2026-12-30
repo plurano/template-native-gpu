@@ -2,7 +2,7 @@
 <!-- Compiled automatically by praetorctl compile-context from AGENTS.md. DO NOT EDIT DIRECTLY. -->
 
 <!-- markdownlint-disable MD013 -->
-# golusoris/template-native-gpu Agent Operating Harness
+# plurano/template-native-gpu Agent Operating Harness
 
 Before concluding any turn:
 
