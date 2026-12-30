@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: PROJECT bot <bot@example.com>
-Date: Mon, 4 May 2026 00:07:35 +0200
+Date: Thu, 19 Nov 2026 19:47:40 +0100
 Subject: [PATCH] feat(project): add vf_project_vulkan (illustrative Vulkan
  compute filter)
 
@@ -16,39 +16,42 @@ filter is enabled.
 
 ADR: docs/adr/0003-ffmpeg-patch-stack.md
 ---
- configure                       |   3 +
- libavfilter/Makefile            |   1 +
- libavfilter/allfilters.c        |   1 +
- libavfilter/vf_project_vulkan.c | 358 ++++++++++++++++++++++++++++++++
- 4 files changed, 363 insertions(+)
+ configure                            |   3 +
+ libavfilter/Makefile                 |   1 +
+ libavfilter/allfilters.c             |   1 +
+ libavfilter/vf_project_vulkan.c      | 301 +++++++++++++++++++++++++++
+ libavfilter/vulkan/Makefile          |   1 +
+ libavfilter/vulkan/project.comp.glsl |  40 ++++
+ 6 files changed, 347 insertions(+)
  create mode 100644 libavfilter/vf_project_vulkan.c
+ create mode 100644 libavfilter/vulkan/project.comp.glsl
 
 diff --git a/configure b/configure
-index 17596942749abe569c7d42f8abc1b48ce88cb148..a9016e4f7bc9288028f1419465808210aa7409f6 100755
+index f5e1fbb71b0ab60c1442d6a4904767c353c2f1c8..76e6c40f5a57a368561c0b40224b0f990c994def 100755
 --- a/configure
 +++ b/configure
-@@ -4177,6 +4177,7 @@ overlay_qsv_filter_deps="libmfx"
+@@ -4217,6 +4217,7 @@ overlay_qsv_filter_deps="libmfx"
  overlay_qsv_filter_select="qsvvpp"
  overlay_vaapi_filter_deps="vaapi VAProcPipelineCaps_blend_flags"
- overlay_vulkan_filter_deps="vulkan spirv_library"
-+project_vulkan_filter_deps="vulkan spirv_library"
+ overlay_vulkan_filter_deps="vulkan spirv_compiler"
++project_vulkan_filter_deps="vulkan spirv_compiler"
  owdenoise_filter_deps="gpl"
  pad_opencl_filter_deps="opencl"
  pan_filter_deps="swresample"
-@@ -7785,6 +7786,8 @@ probe_glslc(){
- if enabled vulkan; then
-     check_pkg_config_header_only vulkan_1_4 "vulkan >= 1.4.317" "vulkan/vulkan.h" "defined VK_VERSION_1_4" ||
-         check_cpp_condition vulkan_1_4 "vulkan/vulkan.h" "defined(VK_VERSION_1_5) || (defined(VK_VERSION_1_4) && VK_HEADER_VERSION >= 317)" $vulkan_incflags
-+    enabled project_vulkan_filter && enabled spirv_library &&
-+        require_pkg_config project_vulkan_filter "libproject >= 0.1.0" project/interop.h proj_blob_pack
+@@ -7760,6 +7761,8 @@ if enabled vulkan; then
      for program in $glslc glslc glslang glslangValidator; do
          probe_glslc $program && break
      done
++    enabled project_vulkan_filter && enabled spirv_compiler &&
++        require_pkg_config project_vulkan_filter "libproject >= 0.1.0" project/interop.h proj_blob_pack
+ else
+     disable spirv_compiler
+ fi
 diff --git a/libavfilter/Makefile b/libavfilter/Makefile
-index a530cfae29be957d06d37374887198414f375555..29d7941faaaedc4a90787eee12a9e231c1d8f0d2 100644
+index e00652e4562c0e9201dade3da6832666d90fd5f2..859def310cdcdb78511565e562964ebf8960315c 100644
 --- a/libavfilter/Makefile
 +++ b/libavfilter/Makefile
-@@ -433,6 +433,7 @@ OBJS-$(CONFIG_PAD_CUDA_FILTER)               += vf_pad_cuda.o vf_pad_cuda.ptx.o
+@@ -437,6 +437,7 @@ OBJS-$(CONFIG_PAD_CUDA_FILTER)               += vf_pad_cuda.o vf_pad_cuda.ptx.o
  OBJS-$(CONFIG_PAD_OPENCL_FILTER)             += vf_pad_opencl.o opencl.o opencl/pad.o
  OBJS-$(CONFIG_PALETTEGEN_FILTER)             += vf_palettegen.o palette.o
  OBJS-$(CONFIG_PALETTEUSE_FILTER)             += vf_paletteuse.o framesync.o palette.o
@@ -57,10 +60,10 @@ index a530cfae29be957d06d37374887198414f375555..29d7941faaaedc4a90787eee12a9e231
  OBJS-$(CONFIG_PERSPECTIVE_FILTER)            += vf_perspective.o
  OBJS-$(CONFIG_PHASE_FILTER)                  += vf_phase.o
 diff --git a/libavfilter/allfilters.c b/libavfilter/allfilters.c
-index e26859e159145db21b5b1e15423caca087d6f9fa..eafe2612bee7dbc09445286701e95e39b1e7b59b 100644
+index 931ac8481e0c6c6ecdc43328df999726f85ec873..21fbffc52d0a3b5d18835c2a420c1fea1b81ae57 100644
 --- a/libavfilter/allfilters.c
 +++ b/libavfilter/allfilters.c
-@@ -405,6 +405,7 @@ extern const FFFilter ff_vf_pad_cuda;
+@@ -408,6 +408,7 @@ extern const FFFilter ff_vf_pad_cuda;
  extern const FFFilter ff_vf_pad_opencl;
  extern const FFFilter ff_vf_palettegen;
  extern const FFFilter ff_vf_paletteuse;
@@ -70,10 +73,10 @@ index e26859e159145db21b5b1e15423caca087d6f9fa..eafe2612bee7dbc09445286701e95e39
  extern const FFFilter ff_vf_phase;
 diff --git a/libavfilter/vf_project_vulkan.c b/libavfilter/vf_project_vulkan.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..69b82e93758c3a4762e726eaeb13f2371110616e
+index 0000000000000000000000000000000000000000..c7f17f2942dabf921ee4b5a57aec461c96582203
 --- /dev/null
 +++ b/libavfilter/vf_project_vulkan.c
-@@ -0,0 +1,358 @@
+@@ -0,0 +1,301 @@
 +/*
 + * Copyright 2026 The PROJECT Authors
 + *
@@ -96,8 +99,8 @@ index 0000000000000000000000000000000000000000..69b82e93758c3a4762e726eaeb13f237
 + *
 + * TEMPLATE: a trivial per-pixel scale+bias compute pass over every plane, run
 + * entirely in VRAM.
-+ * Replace the embedded GLSL and the push-constant block with your real kernel.
-+ * The structure here — FFVulkanContext-first priv struct, shader build in
++ * Replace the GLSL in project.comp.glsl and the push-constant block with your real kernel.
++ * The structure here — FFVulkanContext-first priv struct, shader setup in
 + * init(), per-frame dispatch in filter_frame(), and the optional libproject
 + * side-data attach gated on `meta` — is the part you keep.
 + *
@@ -112,7 +115,6 @@ index 0000000000000000000000000000000000000000..69b82e93758c3a4762e726eaeb13f237
 +#include "libavutil/mem.h"
 +#include "libavutil/opt.h"
 +#include "libavutil/pixdesc.h"
-+#include "libavutil/vulkan_spirv.h"
 +#include "libavfilter/vulkan_filter.h"
 +
 +#include "libavfilter/filters.h"
@@ -131,7 +133,7 @@ index 0000000000000000000000000000000000000000..69b82e93758c3a4762e726eaeb13f237
 +    AVVulkanDeviceQueueFamily *qf;
 +    FFVulkanShader shd;
 +
-+    /* push constants — mirror the GLSL std430 block below, byte-for-byte */
++    /* push constants — mirror the GLSL std430 block in project.comp.glsl, byte-for-byte */
 +    struct {
 +        float scale;
 +        float bias;
@@ -169,66 +171,32 @@ index 0000000000000000000000000000000000000000..69b82e93758c3a4762e726eaeb13f237
 +    return 0;
 +}
 +
-+/* Bind the images where ff_vk_filter_process_simple() updates them: input at 0, output at 1. */
-+static int add_image_bindings(FFVulkanContext *vkctx, FFVulkanShader *shd)
-+{
-+    const FFVulkanDescriptorSetBinding desc[] = {
-+        {
-+            .name       = "src_img",
-+            .type       = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
-+            .mem_layout = ff_vk_shader_rep_fmt(vkctx->input_format, FF_VK_REP_FLOAT),
-+            .mem_quali  = "readonly",
-+            .dimensions = 2,
-+            .elems      = av_pix_fmt_count_planes(vkctx->input_format),
-+            .stages     = VK_SHADER_STAGE_COMPUTE_BIT,
-+        },
-+        {
-+            .name       = "dst_img",
-+            .type       = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
-+            .mem_layout = ff_vk_shader_rep_fmt(vkctx->output_format, FF_VK_REP_FLOAT),
-+            .mem_quali  = "writeonly",
-+            .dimensions = 2,
-+            .elems      = av_pix_fmt_count_planes(vkctx->output_format),
-+            .stages     = VK_SHADER_STAGE_COMPUTE_BIT,
-+        },
-+    };
++extern const unsigned char ff_project_comp_spv_data[];
++extern const unsigned int ff_project_comp_spv_len;
 +
-+    return ff_vk_shader_add_descriptor_set(vkctx, shd, desc, 2, 0, 0);
-+}
-+
-+/* Write the GLSL source; FFmpeg's GLSL macros append to the shader named shd. */
-+static int write_shader(ProjectVulkanContext *s)
++static int load_shader(ProjectVulkanContext *s)
 +{
++    FFVulkanContext *vkctx = &s->vkctx;
 +    FFVulkanShader *shd = &s->shd;
-+    const int planes = av_pix_fmt_count_planes(s->vkctx.output_format);
-+    int err;
++    const int planes = av_pix_fmt_count_planes(vkctx->output_format);
++    if (planes <= 0 || planes > AV_NUM_DATA_POINTERS)
++        return AVERROR(EINVAL);
 +
-+    err = ff_vk_shader_init(&s->vkctx, shd, "project", VK_SHADER_STAGE_COMPUTE_BIT,
-+                            NULL, 0, 16, 16, 1, 0);
++    /* Each local z index selects one plane, including subsampled chroma. */
++    uint32_t size[] = { 16, 8, (uint32_t)planes };
++    int err = ff_vk_shader_load(shd, VK_SHADER_STAGE_COMPUTE_BIT, NULL, size, 0);
 +    if (err < 0)
 +        return err;
-+
-+    GLSLC(0, layout(push_constant, std430) uniform pushConstants {           );
-+    GLSLC(1,     float scale;                                                );
-+    GLSLC(1,     float bias;                                                 );
-+    GLSLC(0, } p;                                                            );
 +    ff_vk_shader_add_push_const(shd, 0, sizeof(s->opts), VK_SHADER_STAGE_COMPUTE_BIT);
-+
-+    err = add_image_bindings(&s->vkctx, shd);
-+    if (err < 0)
-+        return err;
-+
-+    GLSLC(0, void main() {                                                   );
-+    GLSLC(1,     const ivec2 pos = ivec2(gl_GlobalInvocationID.xy);          );
-+    for (int i = 0; i < planes; i++) {
-+        GLSLF(1, if (IS_WITHIN(pos, imageSize(dst_img[%i]))) {            ,i);
-+        GLSLF(2,     vec4 c = imageLoad(src_img[%i], pos);                ,i);
-+        GLSLC(2,     c = clamp(c * p.scale + p.bias, 0.0, 1.0);              );
-+        GLSLF(2,     imageStore(dst_img[%i], pos, c);                     ,i);
-+        GLSLC(1, }                                                           );
-+    }
-+    GLSLC(0, }                                                               );
-+    return 0;
++    const FFVulkanDescriptorSetBinding image = {
++        .type   = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
++        .elems  = planes,
++        .stages = VK_SHADER_STAGE_COMPUTE_BIT,
++    };
++    const FFVulkanDescriptorSetBinding bindings[] = { image, image };
++    ff_vk_shader_add_descriptor_set(vkctx, shd, bindings, 2, 0);
++    return ff_vk_shader_link(vkctx, shd, (const char *)ff_project_comp_spv_data,
++                             ff_project_comp_spv_len, "main");
 +}
 +
 +/* Error checks chain on err instead of FFmpeg's RET macro, which jumps with goto. */
@@ -236,50 +204,28 @@ index 0000000000000000000000000000000000000000..69b82e93758c3a4762e726eaeb13f237
 +{
 +    ProjectVulkanContext *s = ctx->priv;
 +    FFVulkanContext *vkctx = &s->vkctx;
-+    FFVkSPIRVCompiler *spv;
-+    uint8_t *spv_data = NULL;
-+    size_t spv_len = 0;
-+    void *spv_opaque = NULL;
 +    int err;
 +
-+    spv = ff_vk_spirv_init();
-+    if (!spv) {
-+        // NOLINTNEXTLINE(bugprone-signed-bitwise): FFmpeg defines this error with signed shifts.
-+        return AVERROR_EXTERNAL;
-+    }
-+
 +    s->qf = ff_vk_qf_find(vkctx, VK_QUEUE_COMPUTE_BIT, 0);
-+    if (!s->qf) {
-+        spv->uninit(&spv);
++    if (!s->qf)
 +        return AVERROR(ENOTSUP);
-+    }
 +    err = ff_vk_exec_pool_init(vkctx, s->qf, &s->e, 1, 0, 0, 0, NULL);
 +    if (err < 0 && s->e.pool_size > 0) {
-+        /* CreateFence can poison its output on failure. FFmpeg sets parent only on success. */
++        /* CreateSemaphore can poison its output on failure. FFmpeg sets parent only on success. */
 +        for (int i = 0; i < s->e.pool_size; i++) {
 +            if (!s->e.contexts[i].parent)
-+                s->e.contexts[i].fence = VK_NULL_HANDLE;
++                s->e.contexts[i].sem = VK_NULL_HANDLE;
 +        }
 +        ff_vk_exec_pool_free(vkctx, &s->e);
 +    }
 +    if (err < 0)
 +        memset(&s->e, 0, sizeof(s->e)); /* the freed pool keeps dangling pointers; keep uninit off them */
 +    if (err >= 0)
-+        err = write_shader(s);
-+    if (err >= 0) {
-+        err = spv->compile_shader(vkctx, spv, &s->shd, &spv_data, &spv_len, "main",
-+                                  &spv_opaque);
-+    }
-+    if (err >= 0)
-+        err = ff_vk_shader_link(vkctx, &s->shd, spv_data, spv_len, "main");
++        err = load_shader(s);
 +    if (err >= 0)
 +        err = ff_vk_shader_register_exec(vkctx, &s->e, &s->shd);
 +    if (err >= 0)
 +        s->initialized = 1;
-+
-+    if (spv_opaque)
-+        spv->free_shader(spv, &spv_opaque);
-+    spv->uninit(&spv);
 +    return err;
 +}
 +
@@ -335,7 +281,7 @@ index 0000000000000000000000000000000000000000..69b82e93758c3a4762e726eaeb13f237
 +    s->opts.bias = s->bias;
 +
 +    err = ff_vk_filter_process_simple(&s->vkctx, &s->e, &s->shd, out, in,
-+                                      VK_NULL_HANDLE, &s->opts, sizeof(s->opts));
++                                      VK_NULL_HANDLE, 1, &s->opts, sizeof(s->opts));
 +    if (err >= 0)
 +        err = av_frame_copy_props(out, in);
 +    if (err >= 0 && s->meta)
@@ -432,3 +378,61 @@ index 0000000000000000000000000000000000000000..69b82e93758c3a4762e726eaeb13f237
 +    // NOLINTNEXTLINE(bugprone-signed-bitwise): FFmpeg filter flags use signed shifts.
 +    .flags_internal = FF_FILTER_FLAG_HWFRAME_AWARE,
 +};
+diff --git a/libavfilter/vulkan/Makefile b/libavfilter/vulkan/Makefile
+index 55de033d6bb7e1455d81503f9aa19ab19c7e8e54..44557c21bf87ce92cb8a27e45fbb2c832c6cbc75 100644
+--- a/libavfilter/vulkan/Makefile
++++ b/libavfilter/vulkan/Makefile
+@@ -12,6 +12,7 @@ OBJS-$(CONFIG_SCALE_VULKAN_FILTER) += vulkan/scale.comp.spv.o \
+                                       vulkan/debayer.comp.spv.o
+ OBJS-$(CONFIG_SCDET_VULKAN_FILTER) += vulkan/scdet.comp.spv.o
+ OBJS-$(CONFIG_OVERLAY_VULKAN_FILTER) += vulkan/overlay.comp.spv.o
++OBJS-$(CONFIG_PROJECT_VULKAN_FILTER) += vulkan/project.comp.spv.o
+ OBJS-$(CONFIG_FLIP_VULKAN_FILTER) += vulkan/flip.comp.spv.o
+ OBJS-$(CONFIG_FRUC_VULKAN_FILTER) += vulkan/fruc_grayscale.comp.spv.o \
+                                      vulkan/fruc_interpolate.comp.spv.o
+diff --git a/libavfilter/vulkan/project.comp.glsl b/libavfilter/vulkan/project.comp.glsl
+new file mode 100644
+index 0000000000000000000000000000000000000000..3ff6efa1a21ae762449caa8ada122471c4518109
+--- /dev/null
++++ b/libavfilter/vulkan/project.comp.glsl
+@@ -0,0 +1,40 @@
++/*
++ * Copyright 2026 The PROJECT Authors
++ *
++ * This file is part of FFmpeg.
++ *
++ * FFmpeg is free software; you can redistribute it and/or modify it under
++ * the terms of the GNU Lesser General Public License as published by the
++ * Free Software Foundation; either version 2.1 of the License, or (at
++ * your option) any later version.
++ *
++ * FFmpeg is distributed in the hope that it will be useful, but WITHOUT
++ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
++ * FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public
++ * License for more details.
++ */
++
++#pragma shader_stage(compute)
++
++#extension GL_EXT_shader_image_load_formatted : require
++#extension GL_EXT_nonuniform_qualifier : require
++
++layout(local_size_x_id = 253, local_size_y_id = 254, local_size_z_id = 255) in;
++layout(set = 0, binding = 0) uniform readonly image2D src_img[];
++layout(set = 0, binding = 1) uniform writeonly image2D dst_img[];
++layout(push_constant, std430) uniform ProjectOptions {
++    float scale;
++    float bias;
++} p;
++
++void main()
++{
++    ivec2 pos = ivec2(gl_GlobalInvocationID.xy);
++    uint plane = gl_LocalInvocationID.z;
++    ivec2 size = imageSize(dst_img[nonuniformEXT(plane)]);
++    if (any(greaterThanEqual(pos, size)))
++        return;
++
++    vec4 c = imageLoad(src_img[nonuniformEXT(plane)], pos);
++    imageStore(dst_img[nonuniformEXT(plane)], pos, clamp(c * p.scale + p.bias, 0.0, 1.0));
++}

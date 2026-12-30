@@ -16,13 +16,13 @@
 # `.commit-msg-<name>.txt` to grow the stack.
 #
 # Usage:
-#   FFMPEG_REPO=/path/to/ffmpeg BASE_TAG=n8.1.1 ./generate.sh
+#   FFMPEG_REPO=/path/to/ffmpeg BASE_TAG=n9.1 ./generate.sh
 #
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 FFMPEG_REPO="${FFMPEG_REPO:-$HOME/dev/ffmpeg}"
-BASE_TAG="${BASE_TAG:-n8.1.1}"
+BASE_TAG="${BASE_TAG:-n9.1}"
 WORKTREE="${WORKTREE:-/tmp/project-ffmpeg-gen}"
 FILES_DIR="$HERE/files"
 
@@ -39,6 +39,7 @@ export GIT_AUTHOR_DATE="$BASE_DATE" GIT_COMMITTER_DATE="$BASE_DATE"
 filters=(project)
 for filter in "${filters[@]}"; do
   cp "$FILES_DIR/vf_${filter}_vulkan.c" "$WORKTREE/libavfilter/"
+  cp "$FILES_DIR/${filter}.comp.glsl" "$WORKTREE/libavfilter/vulkan/"
   python3 - "$WORKTREE" "$filter" <<'PY'
 import sys, pathlib
 root, which = pathlib.Path(sys.argv[1]), sys.argv[2]
@@ -56,7 +57,7 @@ def ins_after(path, anchor, line):
     p.write_text(t.replace(anchor, anchor + line, 1))
 
 # Check after Vulkan detection but before check_deps appends dependency linker flags.
-REQ = ('    enabled project_vulkan_filter && enabled spirv_library &&\n'
+REQ = ('    enabled project_vulkan_filter && enabled spirv_compiler &&\n'
        '        require_pkg_config project_vulkan_filter "libproject >= 0.1.0" project/interop.h proj_blob_pack\n')
 
 if which == 'project':
@@ -66,12 +67,13 @@ if which == 'project':
     ins_before("libavfilter/Makefile",
                "OBJS-$(CONFIG_PERMS_FILTER)                  += f_perms.o\n",
                "OBJS-$(CONFIG_PROJECT_VULKAN_FILTER)         += vf_project_vulkan.o vulkan.o vulkan_filter.o\n")
+    ins_after("libavfilter/vulkan/Makefile",
+              "OBJS-$(CONFIG_OVERLAY_VULKAN_FILTER) += vulkan/overlay.comp.spv.o\n",
+              "OBJS-$(CONFIG_PROJECT_VULKAN_FILTER) += vulkan/project.comp.spv.o\n")
     ins_after("configure",
-              'overlay_vulkan_filter_deps="vulkan spirv_library"\n',
-              'project_vulkan_filter_deps="vulkan spirv_library"\n')
-    ins_before("configure",
-               '    for program in $glslc glslc glslang glslangValidator; do\n',
-               REQ)
+              'overlay_vulkan_filter_deps="vulkan spirv_compiler"\n',
+              'project_vulkan_filter_deps="vulkan spirv_compiler"\n')
+    ins_after("configure", "        probe_glslc $program && break\n    done\n", REQ)
 else:
     sys.exit("unknown filter: " + which)
 print(f"registration applied: {which}")

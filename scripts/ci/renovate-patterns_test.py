@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 The PROJECT Authors
 # SPDX-License-Identifier: EUPL-1.2
-"""Exercise Renovate's Docker image patterns against the workflow and planted cases."""
+"""Exercise Renovate's workflow patterns against real inputs and planted cases."""
 
 from __future__ import annotations
 
@@ -40,6 +40,31 @@ def docker_patterns() -> list[re.Pattern[str]]:
     if not patterns:
         raise ValueError("No Renovate patterns for docker-build.yml")
     return patterns
+
+
+class FFmpegPinTest(unittest.TestCase):
+    """Track one checkout for both patch generation and replay."""
+
+    def test_ffmpeg_tag_and_commit(self) -> None:
+        config = json.loads((ROOT / "renovate.json").read_text(encoding="utf-8"))
+        path = ".github/workflows/ci.yml"
+        workflow = (ROOT / path).read_text(encoding="utf-8")
+        (manager,) = [
+            m for m in config["customManagers"] if m.get("depNameTemplate") == "FFmpeg/FFmpeg"
+        ]
+        self.assertTrue(any(re.search(p[1:-1], path) for p in manager["managerFilePatterns"]))
+        (pattern,) = manager["matchStrings"]
+        matcher = re.compile(pattern.replace("(?<", "(?P<"))
+        (pin,) = matcher.finditer(workflow)
+        self.assertEqual(workflow.count("BASE_TAG: ${{ steps.ffmpeg.outputs.commit }}"), 2)
+        for bad in (
+            pin[0].replace("FFmpeg/FFmpeg", "other/repo"),
+            pin[0].replace(pin["currentDigest"], "a" * 39),
+            pin[0] + "-dev",
+        ):
+            self.assertIsNone(matcher.search(bad))
+        for tag in ("n9.1", "n10.2.1"):
+            self.assertIsNotNone(matcher.search(pin[0].replace(pin["currentValue"], tag)))
 
 
 class DockerPatternsTest(unittest.TestCase):

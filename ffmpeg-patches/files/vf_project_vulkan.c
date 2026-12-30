@@ -20,8 +20,8 @@
  *
  * TEMPLATE: a trivial per-pixel scale+bias compute pass over every plane, run
  * entirely in VRAM.
- * Replace the embedded GLSL and the push-constant block with your real kernel.
- * The structure here — FFVulkanContext-first priv struct, shader build in
+ * Replace the GLSL in project.comp.glsl and the push-constant block with your real kernel.
+ * The structure here — FFVulkanContext-first priv struct, shader setup in
  * init(), per-frame dispatch in filter_frame(), and the optional libproject
  * side-data attach gated on `meta` — is the part you keep.
  *
@@ -36,7 +36,6 @@
 #include "libavutil/mem.h"
 #include "libavutil/opt.h"
 #include "libavutil/pixdesc.h"
-#include "libavutil/vulkan_spirv.h"
 #include "libavfilter/vulkan_filter.h"
 
 #include "libavfilter/filters.h"
@@ -55,7 +54,7 @@ typedef struct ProjectVulkanContext {
     AVVulkanDeviceQueueFamily *qf;
     FFVulkanShader shd;
 
-    /* push constants — mirror the GLSL std430 block below, byte-for-byte */
+    /* push constants — mirror the GLSL std430 block in project.comp.glsl, byte-for-byte */
     struct {
         float scale;
         float bias;
@@ -93,66 +92,32 @@ static int config_input(AVFilterLink *inlink)
     return 0;
 }
 
-/* Bind the images where ff_vk_filter_process_simple() updates them: input at 0, output at 1. */
-static int add_image_bindings(FFVulkanContext *vkctx, FFVulkanShader *shd)
-{
-    const FFVulkanDescriptorSetBinding desc[] = {
-        {
-            .name       = "src_img",
-            .type       = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
-            .mem_layout = ff_vk_shader_rep_fmt(vkctx->input_format, FF_VK_REP_FLOAT),
-            .mem_quali  = "readonly",
-            .dimensions = 2,
-            .elems      = av_pix_fmt_count_planes(vkctx->input_format),
-            .stages     = VK_SHADER_STAGE_COMPUTE_BIT,
-        },
-        {
-            .name       = "dst_img",
-            .type       = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
-            .mem_layout = ff_vk_shader_rep_fmt(vkctx->output_format, FF_VK_REP_FLOAT),
-            .mem_quali  = "writeonly",
-            .dimensions = 2,
-            .elems      = av_pix_fmt_count_planes(vkctx->output_format),
-            .stages     = VK_SHADER_STAGE_COMPUTE_BIT,
-        },
-    };
+extern const unsigned char ff_project_comp_spv_data[];
+extern const unsigned int ff_project_comp_spv_len;
 
-    return ff_vk_shader_add_descriptor_set(vkctx, shd, desc, 2, 0, 0);
-}
-
-/* Write the GLSL source; FFmpeg's GLSL macros append to the shader named shd. */
-static int write_shader(ProjectVulkanContext *s)
+static int load_shader(ProjectVulkanContext *s)
 {
+    FFVulkanContext *vkctx = &s->vkctx;
     FFVulkanShader *shd = &s->shd;
-    const int planes = av_pix_fmt_count_planes(s->vkctx.output_format);
-    int err;
+    const int planes = av_pix_fmt_count_planes(vkctx->output_format);
+    if (planes <= 0 || planes > AV_NUM_DATA_POINTERS)
+        return AVERROR(EINVAL);
 
-    err = ff_vk_shader_init(&s->vkctx, shd, "project", VK_SHADER_STAGE_COMPUTE_BIT,
-                            NULL, 0, 16, 16, 1, 0);
+    /* Each local z index selects one plane, including subsampled chroma. */
+    uint32_t size[] = { 16, 8, (uint32_t)planes };
+    int err = ff_vk_shader_load(shd, VK_SHADER_STAGE_COMPUTE_BIT, NULL, size, 0);
     if (err < 0)
         return err;
-
-    GLSLC(0, layout(push_constant, std430) uniform pushConstants {           );
-    GLSLC(1,     float scale;                                                );
-    GLSLC(1,     float bias;                                                 );
-    GLSLC(0, } p;                                                            );
     ff_vk_shader_add_push_const(shd, 0, sizeof(s->opts), VK_SHADER_STAGE_COMPUTE_BIT);
-
-    err = add_image_bindings(&s->vkctx, shd);
-    if (err < 0)
-        return err;
-
-    GLSLC(0, void main() {                                                   );
-    GLSLC(1,     const ivec2 pos = ivec2(gl_GlobalInvocationID.xy);          );
-    for (int i = 0; i < planes; i++) {
-        GLSLF(1, if (IS_WITHIN(pos, imageSize(dst_img[%i]))) {            ,i);
-        GLSLF(2,     vec4 c = imageLoad(src_img[%i], pos);                ,i);
-        GLSLC(2,     c = clamp(c * p.scale + p.bias, 0.0, 1.0);              );
-        GLSLF(2,     imageStore(dst_img[%i], pos, c);                     ,i);
-        GLSLC(1, }                                                           );
-    }
-    GLSLC(0, }                                                               );
-    return 0;
+    const FFVulkanDescriptorSetBinding image = {
+        .type   = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+        .elems  = planes,
+        .stages = VK_SHADER_STAGE_COMPUTE_BIT,
+    };
+    const FFVulkanDescriptorSetBinding bindings[] = { image, image };
+    ff_vk_shader_add_descriptor_set(vkctx, shd, bindings, 2, 0);
+    return ff_vk_shader_link(vkctx, shd, (const char *)ff_project_comp_spv_data,
+                             ff_project_comp_spv_len, "main");
 }
 
 /* Error checks chain on err instead of FFmpeg's RET macro, which jumps with goto. */
@@ -160,50 +125,28 @@ static av_cold int init_filter(AVFilterContext *ctx)
 {
     ProjectVulkanContext *s = ctx->priv;
     FFVulkanContext *vkctx = &s->vkctx;
-    FFVkSPIRVCompiler *spv;
-    uint8_t *spv_data = NULL;
-    size_t spv_len = 0;
-    void *spv_opaque = NULL;
     int err;
 
-    spv = ff_vk_spirv_init();
-    if (!spv) {
-        // NOLINTNEXTLINE(bugprone-signed-bitwise): FFmpeg defines this error with signed shifts.
-        return AVERROR_EXTERNAL;
-    }
-
     s->qf = ff_vk_qf_find(vkctx, VK_QUEUE_COMPUTE_BIT, 0);
-    if (!s->qf) {
-        spv->uninit(&spv);
+    if (!s->qf)
         return AVERROR(ENOTSUP);
-    }
     err = ff_vk_exec_pool_init(vkctx, s->qf, &s->e, 1, 0, 0, 0, NULL);
     if (err < 0 && s->e.pool_size > 0) {
-        /* CreateFence can poison its output on failure. FFmpeg sets parent only on success. */
+        /* CreateSemaphore can poison its output on failure. FFmpeg sets parent only on success. */
         for (int i = 0; i < s->e.pool_size; i++) {
             if (!s->e.contexts[i].parent)
-                s->e.contexts[i].fence = VK_NULL_HANDLE;
+                s->e.contexts[i].sem = VK_NULL_HANDLE;
         }
         ff_vk_exec_pool_free(vkctx, &s->e);
     }
     if (err < 0)
         memset(&s->e, 0, sizeof(s->e)); /* the freed pool keeps dangling pointers; keep uninit off them */
     if (err >= 0)
-        err = write_shader(s);
-    if (err >= 0) {
-        err = spv->compile_shader(vkctx, spv, &s->shd, &spv_data, &spv_len, "main",
-                                  &spv_opaque);
-    }
-    if (err >= 0)
-        err = ff_vk_shader_link(vkctx, &s->shd, spv_data, spv_len, "main");
+        err = load_shader(s);
     if (err >= 0)
         err = ff_vk_shader_register_exec(vkctx, &s->e, &s->shd);
     if (err >= 0)
         s->initialized = 1;
-
-    if (spv_opaque)
-        spv->free_shader(spv, &spv_opaque);
-    spv->uninit(&spv);
     return err;
 }
 
@@ -259,7 +202,7 @@ static int process_frame(ProjectVulkanContext *s, AVFrame *out, AVFrame *in)
     s->opts.bias = s->bias;
 
     err = ff_vk_filter_process_simple(&s->vkctx, &s->e, &s->shd, out, in,
-                                      VK_NULL_HANDLE, &s->opts, sizeof(s->opts));
+                                      VK_NULL_HANDLE, 1, &s->opts, sizeof(s->opts));
     if (err >= 0)
         err = av_frame_copy_props(out, in);
     if (err >= 0 && s->meta)

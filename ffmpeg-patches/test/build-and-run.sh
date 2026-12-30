@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 #
-# build-and-run.sh — apply the PROJECT patch stack to a pristine FFmpeg n8.1.1,
+# build-and-run.sh — apply the PROJECT patch stack to a pristine FFmpeg n9.1,
 # build, and smoke-test the filters. The CI gate for ffmpeg-patches/.
 #
 # Copyright 2026 The PROJECT Authors. EUPL-1.2.
 #
 # Requires: a FFmpeg git checkout, libproject installed (pkg-config), a Vulkan
-# loader + headers, and a SPIR-V compiler (libshaderc or libglslang).
+# loader + headers, and a SPIR-V compiler (glslc or glslangValidator).
 # Frame tests also require GNU timeout and Python 3 for the host's ENOSYS.
 #
 # Env:
 #   FFMPEG_REPO  path to a FFmpeg git checkout      (default $HOME/dev/ffmpeg)
-#   BASE_TAG     base tag to apply onto             (default n8.1.1)
+#   BASE_TAG     base tag to apply onto             (default n9.1)
 #   WORKTREE     scratch worktree path              (default /tmp/project-ffmpeg-test)
 #   JOBS         make -j value                      (default nproc)
 #   COMPILE_DB   capture the filter compile database (default unset)
@@ -25,7 +25,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PATCHDIR="$(dirname "$HERE")"
 FFMPEG_REPO="${FFMPEG_REPO:-$HOME/dev/ffmpeg}"
-BASE_TAG="${BASE_TAG:-n8.1.1}"
+BASE_TAG="${BASE_TAG:-n9.1}"
 WORKTREE="${WORKTREE:-/tmp/project-ffmpeg-test}"
 JOBS="${JOBS:-$(nproc)}"
 
@@ -59,7 +59,7 @@ if [[ -n "${DISABLE_AUTODETECT:-}" ]]; then
   configure_args+=(--disable-autodetect)
 fi
 (cd "$WORKTREE" && ./configure \
-  --enable-vulkan --enable-libshaderc \
+  --enable-vulkan \
   --disable-doc --disable-programs --enable-ffmpeg \
   ${configure_args[@]+"${configure_args[@]}"} \
   >/tmp/project-ff-configure.log 2>&1) || {
@@ -248,7 +248,7 @@ check_uuid() {
 }
 
 if [[ -n "${SKIP_FRAME_TEST:-}" ]]; then
-  echo "== frame test: SKIPPED (SKIP_FRAME_TEST is set); the shader was not compiled =="
+  echo "== frame test: SKIPPED (SKIP_FRAME_TEST is set); the compiled shader was not run =="
 else
   echo "== frame test: identity, zero, odd-size scale+bias and per-frame metadata =="
   uuid="$(project_uuid)"
