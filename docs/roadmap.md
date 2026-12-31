@@ -11,7 +11,7 @@ This list describes `main`, which can be ahead of the current release.
 
 - [x] **Minimal seed** — `libproject` append-only side-data interop ABI,
   `proj_hello_mean` reference function, Vulkan reference compute shader
-  (`libproject/shaders/project.comp`), and the cumulative FFmpeg `n8.1.1`
+  (`libproject/shaders/project.comp`), and the cumulative FFmpeg `n9.1`
   `vf_project_vulkan` patch stack ([`ffmpeg-patches/`](../ffmpeg-patches/)).
 - [x] **Full GPU-matrix example** — CUDA, HIP, Metal, SYCL and Vulkan compute
   dispatch under
@@ -33,5 +33,5 @@ This list describes `main`, which can be ahead of the current release.
   packages; downstream projects publish their own release artifacts through the
   included `supply-chain` and `docker-publish` workflows.
 - **FFmpeg patch constraints.** `vf_project_vulkan` accepts 8-bit and 16-bit
-  unshifted pixel formats against FFmpeg `n8.1.1`; upstream Vulkan filter notes
+  unshifted pixel formats against FFmpeg `n9.1`; upstream Vulkan filter notes
   are tracked in [`ffmpeg-patches/README.md`](../ffmpeg-patches/README.md).
