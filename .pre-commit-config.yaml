@@ -8,7 +8,7 @@ minimum_pre_commit_version: "3.5.0"
 fail_fast: false
 # markdownlint-cli2 runs on node; nodeenv installs the latest release unless pinned.
 default_language_version:
-  node: "26.13.0"
+  node: "26.15.1"
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -82,7 +82,7 @@ repos:
         entry: python scripts/ci/codacy-config.py
         # Own virtualenv: the check imports PyYAML; pin matches docker/dev/requirements.txt.
         language: python
-        additional_dependencies: [pyyaml==6.0.3]
+        additional_dependencies: [pyyaml==6.0.5]
         pass_filenames: false
         # Suffix match ignores case like identify does; codacy-config.py refuses a filter that misses a judged path.
         files: '^(\.codacy\.yml|\.pre-commit-config\.yaml)$|(?i:\.(md|markdown))$'
