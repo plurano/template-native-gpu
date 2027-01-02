@@ -169,7 +169,7 @@ jobs:
         if: runner.os == 'Linux'
         env:
           # Praetor engine commit whose clang-tidy coverage gate this job runs.
-          PRAETOR_REF: 37f99c0218c6f9587fb129c942e81e467a888ad2
+          PRAETOR_REF: 750078e889cef40fa7514d0ea10d49c062d7ef7a
         run: |
           python3 scripts/ci/clang-tidy/ffmpeg-db.py build-ffmpeg/compile_commands.json
           python3 -m venv "$RUNNER_TEMP/clang-tidy"
